@@ -103,6 +103,12 @@ class MosqueViewModel @JvmOverloads constructor(
     private val _uiState = MutableStateFlow(MosqueUiState())
     val uiState: StateFlow<MosqueUiState> = _uiState.asStateFlow()
 
+    private val firebaseAuth: FirebaseAuth? = try {
+        Firebase.auth
+    } catch (_: Exception) {
+        null
+    }
+
     private val authListener = FirebaseAuth.AuthStateListener { auth ->
         val user = auth.currentUser
         if (user == null) {
@@ -120,14 +126,14 @@ class MosqueViewModel @JvmOverloads constructor(
                 repository.syncPublicOnly()
             }
         }
-        Firebase.auth.addAuthStateListener(authListener)
+        firebaseAuth?.addAuthStateListener(authListener)
         observeDatabaseStreams()
         startClockTicker()
     }
 
     override fun onCleared() {
         super.onCleared()
-        Firebase.auth.removeAuthStateListener(authListener)
+        firebaseAuth?.removeAuthStateListener(authListener)
     }
 
     private fun startClockTicker() {
@@ -219,7 +225,7 @@ class MosqueViewModel @JvmOverloads constructor(
     }
 
     fun refreshAuthState() {
-        val user = Firebase.auth.currentUser
+        val user = firebaseAuth?.currentUser
         if (user != null) resolveRoleForUser(user)
     }
 

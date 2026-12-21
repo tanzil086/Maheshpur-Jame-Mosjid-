@@ -23,25 +23,30 @@ data class SyncResult(
 )
 
 class FirestoreSyncRepository(
-    private val db: FirebaseFirestore,
+    private val dbOrNull: FirebaseFirestore?,
     private val dao: MosqueDao
 ) {
     constructor(context: Context, dao: MosqueDao) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        dbOrNull = try {
+            FirebaseFirestore.getInstance(
+                context.applicationContext.getString(R.string.firestore_database_id)
+            )
+        } catch (_: Exception) {
+            null
+        },
         dao = dao
     )
 
-    private val auth get() = Firebase.auth
+    private val auth get() = try { Firebase.auth } catch (_: Exception) { null }
 
-    private fun requireUserId(): String = auth.currentUser?.uid
+    private fun requireUserId(): String = auth?.currentUser?.uid
         ?: throw IllegalStateException("Firestore sync requires Google Sign-In.")
 
     suspend fun resolveRemoteAdminRole(uid: String, email: String?): AdminRole? {
         if (email != null && email.equals(MosqueConstants.MAIN_ADMIN_EMAIL, ignoreCase = true)) {
             return AdminRole.MAIN_ADMIN
         }
+        val db = dbOrNull ?: return null
         return try {
             val doc = db.collection("admins").document(uid).get().await()
             if (doc.exists() && (doc.getBoolean("active") == true)) {
@@ -58,6 +63,9 @@ class FirestoreSyncRepository(
     }
 
     suspend fun pullPublicData(): Result<Int> {
+        val db = dbOrNull ?: return Result.failure(
+            IllegalStateException("Firebase কনফিগার করা নেই (অফলাইন মোড চালু আছে)।")
+        )
         var count = 0
         return try {
             // Mosque profile
@@ -240,6 +248,9 @@ class FirestoreSyncRepository(
     }
 
     suspend fun syncAllForAdmin(role: AdminRole): SyncResult {
+        val db = dbOrNull ?: return SyncResult(
+            errorMessage = "Firebase কনফিগার করা নেই। অ্যাপটি অফলাইন মোডে চলছে।"
+        )
         val uid = try {
             requireUserId()
         } catch (e: Exception) {
