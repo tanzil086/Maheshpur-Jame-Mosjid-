@@ -1,0 +1,379 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isMainAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email == 'tanzilhasan086@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function hasAdminDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminDocData() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function isMainAdmin() {
+      return isMainAdminEmail() || (hasAdminDoc() && adminDocData().active == true && adminDocData().role == 'MAIN_ADMIN');
+    }
+
+    function isActiveAdmin() {
+      return isMainAdminEmail() || (hasAdminDoc() && adminDocData().active == true);
+    }
+
+    function isPresident() {
+      return isActiveAdmin() && !isMainAdminEmail() && hasAdminDoc() && adminDocData().role == 'PRESIDENT';
+    }
+
+    function isSecretary() {
+      return isActiveAdmin() && !isMainAdminEmail() && hasAdminDoc() && adminDocData().role == 'SECRETARY';
+    }
+
+    function isCashier() {
+      return isActiveAdmin() && !isMainAdminEmail() && hasAdminDoc() && adminDocData().role == 'CASHIER';
+    }
+
+    function canApproveExpense() { return isMainAdmin() || isPresident(); }
+    function canManageFinance() { return isMainAdmin() || isCashier(); }
+    function canManagePeople() { return isMainAdmin() || isSecretary(); }
+    function canPublishNotice() { return isMainAdmin() || isPresident() || isSecretary(); }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validation Helpers
+    function isValidMosqueProfile(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.address is string && data.address.size() >= 1 && data.address.size() <= 400 &&
+             data.rebuiltYear is string && data.rebuiltYear.size() <= 50 &&
+             data.contactPhone is string && data.contactPhone.size() <= 40 &&
+             isOptString(data, 'contactEmail', 150) &&
+             isOptString(data, 'mapsUrl', 500) &&
+             (!('publicMonthlyIncome' in data) || data.publicMonthlyIncome is number) &&
+             (!('publicMonthlyExpense' in data) || data.publicMonthlyExpense is number) &&
+             (!('publicBalance' in data) || data.publicBalance is number) &&
+             (!('publicConstructionFund' in data) || data.publicConstructionFund is number) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrayerTime(data) {
+      return data.prayerKey is string && data.prayerKey in ['FAJR', 'DHUHR', 'ASR', 'MAGHRIB', 'ISHA', 'JUMUAH'] &&
+             data.nameBn is string && data.nameBn.size() >= 1 && data.nameBn.size() <= 60 &&
+             data.azanTime is string && data.azanTime.size() >= 1 && data.azanTime.size() <= 20 &&
+             data.jamaatTime is string && data.jamaatTime.size() >= 1 && data.jamaatTime.size() <= 20 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCommitteeMember(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 100 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdvisoryMember(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             isOptString(data, 'note', 200) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReligiousStaff(data) {
+      return data.staffType is string && data.staffType in ['KHATIB', 'MUAZZIN'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.bio is string && data.bio.size() <= 600 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotice(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.dateText is string && data.dateText.size() <= 60 &&
+             data.timeText is string && data.timeText.size() <= 60 &&
+             data.createdBy is string && data.createdBy.size() <= 120 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEvent(data) {
+      return data.eventType is string && data.eventType in ['JANAZA', 'MAHFIL'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             isOptString(data, 'secondaryName', 200) &&
+             data.addressOrVenue is string && data.addressOrVenue.size() >= 1 && data.addressOrVenue.size() <= 300 &&
+             data.dateText is string && data.dateText.size() <= 60 &&
+             data.timeText is string && data.timeText.size() <= 60 &&
+             isOptString(data, 'details', 1500) &&
+             data.createdBy is string && data.createdBy.size() <= 120 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConstructionProject(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.budget is number && data.budget >= 0 &&
+             data.collected is number && data.collected >= 0 &&
+             data.spent is number && data.spent >= 0 &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminUser(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             isOptString(data, 'uid', 128) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 120 &&
+             data.role is string && data.role in ['MAIN_ADMIN', 'PRESIDENT', 'SECRETARY', 'CASHIER'] &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMusalli(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isOptString(data, 'fatherName', 120) &&
+             isOptString(data, 'address', 300) &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40 &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDonation(data) {
+      return data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 80 &&
+             data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 120 &&
+             isOptString(data, 'fatherName', 120) &&
+             isOptString(data, 'address', 300) &&
+             isOptString(data, 'phone', 40) &&
+             data.amount is number && data.amount > 0 &&
+             data.dateText is string && data.dateText.size() <= 60 &&
+             data.epochMillis is int && data.epochMillis > 0 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             isOptString(data, 'note', 500) &&
+             data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 120 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.receiptStatus is string && data.receiptStatus in ['ACTIVE', 'CANCEL_REQUESTED', 'CANCELLED'] &&
+             isOptString(data, 'cancelReason', 500) &&
+             isOptString(data, 'cancelRequestedBy', 120) &&
+             isOptString(data, 'cancelApprovedBy', 120) &&
+             isOptString(data, 'projectId', 128) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIncome(data) {
+      return data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.amount is number && data.amount > 0 &&
+             data.dateText is string && data.dateText.size() <= 60 &&
+             data.epochMillis is int && data.epochMillis > 0 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             isOptString(data, 'receiptNumber', 80) &&
+             data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 120 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.recordStatus is string && data.recordStatus in ['ACTIVE', 'CANCELLED'] &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExpense(data) {
+      return data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.amount is number && data.amount > 0 &&
+             data.dateText is string && data.dateText.size() <= 60 &&
+             data.epochMillis is int && data.epochMillis > 0 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.enteredByName is string && data.enteredByName.size() >= 1 && data.enteredByName.size() <= 120 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.approvalStatus is string && data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             isOptString(data, 'approvedByName', 120) &&
+             isOptString(data, 'approvedByUid', 128) &&
+             isOptString(data, 'rejectionReason', 400) &&
+             isOptString(data, 'projectId', 128) &&
+             isValidTimestamp(data.createdAt) && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+             data.actorRole is string && data.actorRole.size() >= 1 && data.actorRole.size() <= 40 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+             data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 80 &&
+             isOptString(data, 'targetId', 128) &&
+             data.details is string && data.details.size() <= 600 &&
+             data.epochMillis is int && data.epochMillis > 0 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // ---- PUBLIC NON-PII MOSQUE COLLECTIONS (Public read, Role-gated admin write) ----
+    match /mosque_config/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isValidId(docId) && isValidMosqueProfile(incoming()) &&
+                               (isMainAdmin() || isPresident() || isSecretary() || isCashier());
+      allow delete: if isValidId(docId) && isMainAdmin();
+    }
+
+    match /prayer_times/{prayerId} {
+      allow get: if isValidId(prayerId);
+      allow list: if true;
+      allow create, update: if isValidId(prayerId) && isValidPrayerTime(incoming()) && canPublishNotice();
+      allow delete: if isValidId(prayerId) && isMainAdmin();
+    }
+
+    match /committee_members/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create: if isValidId(memberId) && isValidCommitteeMember(incoming()) && canManagePeople();
+      allow update: if isValidId(memberId) && isValidCommitteeMember(incoming()) &&
+                       incoming().createdAt == existing().createdAt && canManagePeople();
+      allow delete: if isValidId(memberId) && canManagePeople();
+    }
+
+    match /advisory_members/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create: if isValidId(memberId) && isValidAdvisoryMember(incoming()) && canManagePeople();
+      allow update: if isValidId(memberId) && isValidAdvisoryMember(incoming()) &&
+                       incoming().createdAt == existing().createdAt && canManagePeople();
+      allow delete: if isValidId(memberId) && canManagePeople();
+    }
+
+    match /religious_staff/{staffId} {
+      allow get: if isValidId(staffId);
+      allow list: if true;
+      allow create: if isValidId(staffId) && isValidReligiousStaff(incoming()) && canManagePeople();
+      allow update: if isValidId(staffId) && isValidReligiousStaff(incoming()) &&
+                       incoming().createdAt == existing().createdAt && canManagePeople();
+      allow delete: if isValidId(staffId) && isMainAdmin();
+    }
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+      allow create: if isValidId(noticeId) && isValidNotice(incoming()) && canPublishNotice();
+      allow update: if isValidId(noticeId) && isValidNotice(incoming()) &&
+                       incoming().createdAt == existing().createdAt && canPublishNotice();
+      allow delete: if isValidId(noticeId) && canPublishNotice();
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create: if isValidId(eventId) && isValidEvent(incoming()) && canPublishNotice();
+      allow update: if isValidId(eventId) && isValidEvent(incoming()) &&
+                       incoming().createdAt == existing().createdAt && canPublishNotice();
+      allow delete: if isValidId(eventId) && canPublishNotice();
+    }
+
+    match /construction_projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isValidId(projectId) && isValidConstructionProject(incoming()) && isActiveAdmin();
+      allow update: if isValidId(projectId) && isValidConstructionProject(incoming()) &&
+                       incoming().createdAt == existing().createdAt && isActiveAdmin();
+      allow delete: if isValidId(projectId) && isMainAdmin();
+    }
+
+    // ---- PRIVATE RBAC & ADMIN-ONLY COLLECTIONS ----
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isMainAdmin() || (isSignedIn() && request.auth.uid == adminUid));
+      allow list: if isMainAdmin();
+      allow create: if isValidId(adminUid) && isValidAdminUser(incoming()) && isMainAdmin();
+      allow update: if isValidId(adminUid) && isValidAdminUser(incoming()) &&
+                       incoming().createdAt == existing().createdAt && isMainAdmin();
+      allow delete: if isValidId(adminUid) && isMainAdmin();
+    }
+
+    match /musallis/{musalliId} {
+      allow get: if isValidId(musalliId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(musalliId) && isValidMusalli(incoming()) && canManagePeople();
+      allow update: if isValidId(musalliId) && isValidMusalli(incoming()) &&
+                       incoming().createdAt == existing().createdAt && canManagePeople();
+      allow delete: if isValidId(musalliId) && canManagePeople();
+    }
+
+    match /donations/{donationId} {
+      allow get: if isValidId(donationId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(donationId) && isValidDonation(incoming()) &&
+                       canManageFinance() &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().receiptStatus == 'ACTIVE';
+      allow update: if isValidId(donationId) && isValidDonation(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().receiptNumber == existing().receiptNumber &&
+                       (
+                         isMainAdmin() ||
+                         (isCashier() &&
+                          existing().receiptStatus == 'ACTIVE' &&
+                          incoming().receiptStatus == 'CANCEL_REQUESTED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['receiptStatus', 'cancelReason', 'cancelRequestedBy', 'updatedAt']))
+                       );
+      allow delete: if false; // Receipts can NEVER be deleted
+    }
+
+    match /income_records/{incomeId} {
+      allow get: if isValidId(incomeId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(incomeId) && isValidIncome(incoming()) &&
+                       canManageFinance() &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().recordStatus == 'ACTIVE';
+      allow update: if isValidId(incomeId) && isValidIncome(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       isMainAdmin();
+      allow delete: if false; // Financial ledger records cannot be deleted
+    }
+
+    match /expense_records/{expenseId} {
+      allow get: if isValidId(expenseId) && isActiveAdmin();
+      allow list: if isActiveAdmin();
+      allow create: if isValidId(expenseId) && isValidExpense(incoming()) &&
+                       canManageFinance() &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().approvalStatus == 'PENDING';
+      allow update: if isValidId(expenseId) && isValidExpense(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       (
+                         isMainAdmin() ||
+                         (isPresident() &&
+                          existing().approvalStatus == 'PENDING' &&
+                          incoming().approvalStatus in ['APPROVED', 'REJECTED'] &&
+                          incoming().approvedByUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'approvedByName', 'approvedByUid', 'rejectionReason', 'updatedAt']))
+                       );
+      allow delete: if false; // Expense records cannot be deleted
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && (isMainAdmin() || isPresident());
+      allow list: if isMainAdmin() || isPresident();
+      allow create: if isValidId(logId) && isValidAuditLog(incoming()) &&
+                       isActiveAdmin() &&
+                       incoming().actorUid == request.auth.uid;
+      allow update, delete: if false; // Audit logs are immutable
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "মহেশপুর জামে মসজিদ",
+  "description": "মহেশপুর দক্ষিণ-পশ্চিমপাড়া জামে মসজিদ — পূর্ণাঙ্গ মসজিদ ব্যবস্থাপনা, আয়-ব্যয় হিসাব, অনুদান, রসিদ ও মুসল্লি ডিরেক্টরি অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

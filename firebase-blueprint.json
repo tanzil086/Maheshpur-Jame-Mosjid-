@@ -1,0 +1,260 @@
+{
+  "entities": {
+    "MosqueProfile": {
+      "title": "MosqueProfile",
+      "description": "Public mosque profile, address, contact info, map coordinates, and publishable financial summary.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full mosque name in Bengali" },
+        "address": { "type": "string", "description": "Mosque street and postal address" },
+        "rebuiltYear": { "type": "string", "description": "Rebuilt year label" },
+        "contactPhone": { "type": "string", "description": "Official mosque contact phone" },
+        "contactEmail": { "type": "string", "description": "Optional mosque contact email" },
+        "mapsUrl": { "type": "string", "description": "Google Maps URL or geo link" },
+        "publicMonthlyIncome": { "type": "number", "description": "Publishable monthly total income" },
+        "publicMonthlyExpense": { "type": "number", "description": "Publishable monthly total expense" },
+        "publicBalance": { "type": "number", "description": "Publishable current mosque balance" },
+        "publicConstructionFund": { "type": "number", "description": "Publishable construction fund balance" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["name", "address", "rebuiltYear", "contactPhone", "updatedAt"]
+    },
+    "PrayerTime": {
+      "title": "PrayerTime",
+      "description": "Daily prayer Azan and Jamaat schedule.",
+      "type": "object",
+      "properties": {
+        "prayerKey": { "type": "string", "enum": ["FAJR", "DHUHR", "ASR", "MAGHRIB", "ISHA", "JUMUAH"] },
+        "nameBn": { "type": "string" },
+        "azanTime": { "type": "string" },
+        "jamaatTime": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["prayerKey", "nameBn", "azanTime", "jamaatTime", "sortOrder", "updatedAt"]
+    },
+    "CommitteeMember": {
+      "title": "CommitteeMember",
+      "description": "Mosque executive committee member record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "phone": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "roleTitle", "phone", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AdvisoryMember": {
+      "title": "AdvisoryMember",
+      "description": "Advisory council member (max 5 members enforced).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "note": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ReligiousStaff": {
+      "title": "ReligiousStaff",
+      "description": "Khatib and Muazzin profiles.",
+      "type": "object",
+      "properties": {
+        "staffType": { "type": "string", "enum": ["KHATIB", "MUAZZIN"] },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "bio": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["staffType", "name", "phone", "bio", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Public mosque notice board announcement.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "dateText": { "type": "string" },
+        "timeText": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "dateText", "timeText", "createdBy", "createdAt", "updatedAt"]
+    },
+    "MosqueEvent": {
+      "title": "MosqueEvent",
+      "description": "Janaza and Mahfil announcements.",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["JANAZA", "MAHFIL"] },
+        "title": { "type": "string" },
+        "secondaryName": { "type": "string" },
+        "addressOrVenue": { "type": "string" },
+        "dateText": { "type": "string" },
+        "timeText": { "type": "string" },
+        "details": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "title", "addressOrVenue", "dateText", "timeText", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ConstructionProject": {
+      "title": "ConstructionProject",
+      "description": "Mosque construction and development project progress and finances.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "budget": { "type": "number" },
+        "collected": { "type": "number" },
+        "spent": { "type": "number" },
+        "progressPercent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "budget", "collected", "spent", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Role-based admin account record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "designation": { "type": "string" },
+        "role": { "type": "string", "enum": ["MAIN_ADMIN", "PRESIDENT", "SECRETARY", "CASHIER"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "designation", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Musalli": {
+      "title": "Musalli",
+      "description": "Private musalli directory entry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "createdAt", "updatedAt"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Donation and immutable receipt record.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": { "type": "string" },
+        "donorName": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateText": { "type": "string" },
+        "epochMillis": { "type": "integer" },
+        "category": { "type": "string" },
+        "note": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "receiptStatus": { "type": "string", "enum": ["ACTIVE", "CANCEL_REQUESTED", "CANCELLED"] },
+        "cancelReason": { "type": "string" },
+        "cancelRequestedBy": { "type": "string" },
+        "cancelApprovedBy": { "type": "string" },
+        "projectId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receiptNumber", "donorName", "amount", "dateText", "epochMillis", "category", "receiverName", "createdByUid", "receiptStatus", "createdAt", "updatedAt"]
+    },
+    "IncomeRecord": {
+      "title": "IncomeRecord",
+      "description": "Mosque income ledger entry.",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateText": { "type": "string" },
+        "epochMillis": { "type": "integer" },
+        "category": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "recordStatus": { "type": "string", "enum": ["ACTIVE", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["description", "amount", "dateText", "epochMillis", "category", "receiverName", "createdByUid", "recordStatus", "createdAt", "updatedAt"]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Mosque expense ledger entry with approval workflow.",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "amount": { "type": "number" },
+        "dateText": { "type": "string" },
+        "epochMillis": { "type": "integer" },
+        "category": { "type": "string" },
+        "enteredByName": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "approvedByName": { "type": "string" },
+        "approvedByUid": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "projectId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["description", "amount", "dateText", "epochMillis", "category", "enteredByName", "createdByUid", "approvalStatus", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin activity log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "epochMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "targetType", "details", "epochMillis", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/mosque_config/{docId}": { "schema": "MosqueProfile", "description": "Mosque public profile and publishable summary" },
+    "/prayer_times/{prayerId}": { "schema": "PrayerTime", "description": "Daily prayer schedule" },
+    "/committee_members/{memberId}": { "schema": "CommitteeMember", "description": "Executive committee directory" },
+    "/advisory_members/{memberId}": { "schema": "AdvisoryMember", "description": "Advisory council members" },
+    "/religious_staff/{staffId}": { "schema": "ReligiousStaff", "description": "Khatib and Muazzin" },
+    "/notices/{noticeId}": { "schema": "Notice", "description": "Public notice board" },
+    "/events/{eventId}": { "schema": "MosqueEvent", "description": "Janaza and Mahfil announcements" },
+    "/construction_projects/{projectId}": { "schema": "ConstructionProject", "description": "Construction progress and funding" },
+    "/admins/{adminUid}": { "schema": "AdminUser", "description": "Verified role-based admin accounts" },
+    "/musallis/{musalliId}": { "schema": "Musalli", "description": "Private musalli directory" },
+    "/donations/{donationId}": { "schema": "Donation", "description": "Private donation and immutable receipt records" },
+    "/income_records/{incomeId}": { "schema": "IncomeRecord", "description": "Private income ledger" },
+    "/expense_records/{expenseId}": { "schema": "ExpenseRecord", "description": "Private expense ledger with approval flow" },
+    "/audit_logs/{logId}": { "schema": "AuditLog", "description": "Immutable admin audit log" }
+  }
+}
