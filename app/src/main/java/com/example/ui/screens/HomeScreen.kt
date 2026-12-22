@@ -2,10 +2,12 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -63,11 +65,20 @@ fun HomeScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { galleryPhotos.size })
     var lightboxInitialIndex by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress, lightboxInitialIndex) {
-        if (!pagerState.isScrollInProgress && lightboxInitialIndex == null) {
-            delay(4000L)
-            val next = (pagerState.currentPage + 1) % galleryPhotos.size
-            pagerState.animateScrollToPage(next)
+    val isGalleryDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val currentGalleryDragged by rememberUpdatedState(isGalleryDragged)
+    val currentLightboxOpen by rememberUpdatedState(lightboxInitialIndex != null)
+
+    LaunchedEffect(pagerState) {
+        while (true) {
+            delay(3500L)
+            if (!currentGalleryDragged && !pagerState.isScrollInProgress && !currentLightboxOpen && galleryPhotos.size > 1) {
+                val next = (pagerState.currentPage + 1) % galleryPhotos.size
+                pagerState.animateScrollToPage(
+                    page = next,
+                    animationSpec = tween(durationMillis = 650)
+                )
+            }
         }
     }
 
@@ -354,6 +365,11 @@ fun HomeScreen(
             }
         }
 
+        // VERIFIED QURAN & SAHIH HADITH CAROUSEL
+        item {
+            QuranHadithCarouselSection(modifier = Modifier.padding(horizontal = 16.dp))
+        }
+
         // PUBLIC FINANCIAL SUMMARY
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -526,7 +542,7 @@ fun HomeScreen(
                                     if (phone.isNotBlank()) {
                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
                                     } else {
-                                        onNavigateTab(MainTab.GUIDE)
+                                        onNavigateTab(MainTab.COMMUNITY)
                                     }
                                 },
                                 modifier = Modifier.weight(1f).testTag("home_call_button")
@@ -552,7 +568,7 @@ fun HomeScreen(
             }
         }
 
-        // COMMITTEE QUICK PREVIEW
+        // COMMITTEE QUICK PREVIEW (member counts omitted as requested)
         item {
             Surface(
                 modifier = Modifier
@@ -568,7 +584,7 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text("কমিটি, উপদেষ্টা, খতিব ও মোয়াজ্জেম", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                         Text(
-                            "কমিটি: ${BanglaUtils.toBanglaDigits(state.committee.size)} জন • উপদেষ্টা: ${BanglaUtils.toBanglaDigits(state.advisory.size)}/৫ জন",
+                            "পরিচালনা পরিষদ ও দায়িত্বপ্রাপ্তবৃন্দের তালিকা দেখুন",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -636,6 +652,145 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+private data class IslamicVerse(
+    val topicBn: String,
+    val arabic: String,
+    val translationBn: String,
+    val referenceBn: String
+)
+
+private val verifiedQuranAndHadith = listOf(
+    IslamicVerse(
+        topicBn = "মসজিদ নির্মাণ",
+        arabic = "مَنْ بَنَى مَسْجِدًا يَبْتَغِي بِهِ وَجْهَ اللَّهِ بَنَى اللَّهُ لَهُ مِثْلَهُ فِي الْجَنَّةِ",
+        translationBn = "যে ব্যক্তি আল্লাহর সন্তুষ্টির উদ্দেশ্যে একটি মসজিদ নির্মাণ করে, আল্লাহ তাআলা তার জন্য জান্নাতে অনুরূপ একটি ঘর নির্মাণ করে দেন।",
+        referenceBn = "সহীহ বুখারী: ৪৫০ • সহীহ মুসলিম: ৫৩৩"
+    ),
+    IslamicVerse(
+        topicBn = "দান-সদকা",
+        arabic = "مَّثَلُ الَّذِينَ يُنفِقُونَ أَمْوَالَهُمْ فِي سَبِيلِ اللَّهِ كَمَثَلِ حَبَّةٍ أَنبَتَتْ سَبْعَ سَنَابِلَ فِي كُلِّ سُنبُلَةٍ مِّائَةُ حَبَّةٍ ۗ وَاللَّهُ يُضَاعِفُ لِمَن يَشَاءُ ۗ وَاللَّهُ وَاسِعٌ عَلِيمٌ",
+        translationBn = "যারা আল্লাহর পথে নিজেদের ধন-সম্পদ ব্যয় করে, তাদের উপমা একটি শস্যবীজের মতো—যা থেকে সাতটি শীষ জন্মে, প্রতিটি শীষে থাকে একশটি শস্যদানা। আর আল্লাহ যাকে ইচ্ছা বহু গুণে বাড়িয়ে দেন। আল্লাহ সর্বব্যাপী, সর্বজ্ঞ।",
+        referenceBn = "সূরা আল-বাকারা: ২৬১"
+    ),
+    IslamicVerse(
+        topicBn = "মসজিদ আবাদ করা",
+        arabic = "إِنَّمَا يَعْمُرُ مَسَاجِدَ اللَّهِ مَنْ آمَنَ بِاللَّهِ وَالْيَوْمِ الْآخِرِ وَأَقَامَ الصَّلَاةَ وَآتَى الزَّكَاةَ وَلَمْ يَخْشَ إِلَّا اللَّهَ",
+        translationBn = "আল্লাহর মসজিদগুলো তারাই আবাদ করবে, যারা আল্লাহ ও পরকালের প্রতি ঈমান আনে, সালাত কায়েম করে, যাকাত দেয় এবং আল্লাহ ছাড়া কাউকে ভয় করে না।",
+        referenceBn = "সূরা আত-তাওবা: ১৮"
+    ),
+    IslamicVerse(
+        topicBn = "নামাজ কায়েম",
+        arabic = "وَأَقِيمُوا الصَّلَاةَ وَآتُوا الزَّكَاةَ وَارْكَعُوا مَعَ الرَّاكِعِينَ",
+        translationBn = "আর তোমরা সালাত কায়েম করো, যাকাত প্রদান করো এবং রুকুকারীদের সাথে রুকু করো।",
+        referenceBn = "সূরা আল-বাকারা: ৪৩"
+    ),
+    IslamicVerse(
+        topicBn = "জামাতে নামাজ",
+        arabic = "صَلَاةُ الْجَمَاعَةِ تَفْضُلُ صَلَاةَ الْفَذِّ بِسَبْعٍ وَعِشْرِينَ دَرَجَةً",
+        translationBn = "জামাতে আদায়কৃত নামাজ একাকী আদায়কৃত নামাজের চেয়ে সাতাশ গুণ বেশি মর্যাদাসম্পন্ন।",
+        referenceBn = "সহীহ বুখারী: ৬৪৫ • সহীহ মুসলিম: ৬৫০"
+    ),
+    IslamicVerse(
+        topicBn = "সদকায়ে জারিয়া",
+        arabic = "إِذَا مَاتَ الإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلاَّ مِنْ ثَلاَثَةٍ: إِلاَّ مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ",
+        translationBn = "মানুষ যখন মৃত্যুবরণ করে, তখন তার সমস্ত আমল বন্ধ হয়ে যায়; তবে তিনটি আমল অব্যাহত থাকে: সদকায়ে জারিয়া, এমন জ্ঞান যা দ্বারা মানুষ উপকৃত হয়, এবং নেক সন্তান যে তার জন্য দোয়া করে।",
+        referenceBn = "সহীহ মুসলিম: ১৬৩১"
+    )
+)
+
+@Composable
+private fun QuranHadithCarouselSection(modifier: Modifier = Modifier) {
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { verifiedQuranAndHadith.size })
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+    val currentIsDragged by rememberUpdatedState(isDragged)
+
+    LaunchedEffect(pagerState) {
+        while (true) {
+            delay(5000L)
+            if (!currentIsDragged && !pagerState.isScrollInProgress && verifiedQuranAndHadith.size > 1) {
+                val next = (pagerState.currentPage + 1) % verifiedQuranAndHadith.size
+                pagerState.animateScrollToPage(
+                    page = next,
+                    animationSpec = tween(durationMillis = 650)
+                )
+            }
+        }
+    }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        IslamicSectionHeader(
+            title = "কোরআন ও হাদিসের বাণী",
+            icon = Icons.Rounded.AutoAwesome
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = EmeraldMist,
+            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.45f))
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) { page ->
+                    val verse = verifiedQuranAndHadith[page]
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StatusBadge(verse.topicBn, GoldSoft, GoldDeep)
+                        Text(
+                            text = verse.arabic,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                lineHeight = 28.sp
+                            ),
+                            color = EmeraldInk,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        HorizontalDivider(
+                            color = GoldPrimary.copy(alpha = 0.35f),
+                            modifier = Modifier.width(90.dp)
+                        )
+                        Text(
+                            text = "“${verse.translationBn}”",
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                            color = TextPrimary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Text(
+                            text = "— ${verse.referenceBn}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = EmeraldDeep,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(verifiedQuranAndHadith.size) { index ->
+                        val selected = pagerState.currentPage == index
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 3.dp)
+                                .height(6.dp)
+                                .width(if (selected) 18.dp else 6.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) EmeraldDeep else EmeraldDeep.copy(alpha = 0.25f))
+                        )
+                    }
                 }
             }
         }

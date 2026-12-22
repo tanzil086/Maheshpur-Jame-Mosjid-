@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.auth.LocalAdminAuthHelper
 import com.example.data.local.DevicePreferences
 import com.example.data.local.MosqueDatabase
 import com.example.data.model.*
@@ -54,9 +55,12 @@ data class AdminSession(
     val role: AdminRole? = null,
     val displayName: String = "",
     val email: String = "",
-    val checkingRole: Boolean = false
+    val checkingRole: Boolean = false,
+    val isLocalAuth: Boolean = false,
+    val localUserId: String = ""
 ) {
-    val isAuthorizedAdmin: Boolean get() = firebaseUser != null && role != null
+    val isAuthorizedAdmin: Boolean get() = (firebaseUser != null || isLocalAuth) && role != null
+    val sessionKey: String get() = firebaseUser?.uid ?: "local:$localUserId"
 }
 
 data class MosqueUiState(
@@ -86,6 +90,8 @@ data class MosqueUiState(
     val isOnline: Boolean = false,
     val darkModeOverride: Boolean? = null,
     val adminSession: AdminSession = AdminSession(),
+    val localAdminConfigured: Boolean = false,
+    val localAdminUserId: String = "",
     val toastMessage: String? = null,
     val lastCreatedDonation: DonationEntity? = null
 )
@@ -112,7 +118,9 @@ class MosqueViewModel @JvmOverloads constructor(
     private val authListener = FirebaseAuth.AuthStateListener { auth ->
         val user = auth.currentUser
         if (user == null) {
-            _uiState.update { it.copy(adminSession = AdminSession(), adminSubScreen = AdminSubScreen.DASHBOARD) }
+            if (!_uiState.value.adminSession.isLocalAuth) {
+                _uiState.update { it.copy(adminSession = AdminSession(), adminSubScreen = AdminSubScreen.DASHBOARD) }
+            }
         } else {
             resolveRoleForUser(user)
         }
@@ -121,6 +129,18 @@ class MosqueViewModel @JvmOverloads constructor(
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+            if (prefs.localAdminUserIdFlow.first().isBlank()) {
+                val salt = LocalAdminAuthHelper.generateSaltBase64()
+                val hash = LocalAdminAuthHelper.hashPasswordBase64(
+                    LocalAdminAuthHelper.DEFAULT_SHARED_PASSWORD,
+                    salt
+                )
+                prefs.saveLocalAdminCredentials(
+                    LocalAdminAuthHelper.DEFAULT_SHARED_USER_ID,
+                    salt,
+                    hash
+                )
+            }
             _uiState.update { it.copy(isOnline = repository.isOnline()) }
             if (repository.isOnline()) {
                 repository.syncPublicOnly()
@@ -169,6 +189,16 @@ class MosqueViewModel @JvmOverloads constructor(
         viewModelScope.launch { prefs.darkModeFlow.collect { d -> _uiState.update { it.copy(darkModeOverride = d) } } }
         viewModelScope.launch { prefs.lastSyncMillisFlow.collect { ms -> _uiState.update { it.copy(lastSyncMillis = ms) } } }
         viewModelScope.launch { prefs.lastBackupMillisFlow.collect { ms -> _uiState.update { it.copy(lastBackupMillis = ms) } } }
+        viewModelScope.launch {
+            prefs.localAdminUserIdFlow.collect { id ->
+                _uiState.update {
+                    it.copy(
+                        localAdminConfigured = id.isNotBlank(),
+                        localAdminUserId = id
+                    )
+                }
+            }
+        }
 
         viewModelScope.launch {
             combine(
@@ -260,9 +290,167 @@ class MosqueViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun actorUid(): String = _uiState.value.adminSession.firebaseUser?.uid.orEmpty()
+    private fun actorUid(): String =
+        _uiState.value.adminSession.firebaseUser?.uid
+            ?: if (_uiState.value.adminSession.isLocalAuth) "local:${_uiState.value.adminSession.localUserId}" else ""
     private fun actorName(): String = _uiState.value.adminSession.displayName
     private fun actorRole(): AdminRole? = _uiState.value.adminSession.role
+
+    fun setupLocalAdmin(
+        userId: String,
+        password: String,
+        confirmPassword: String,
+        actorLabel: String,
+        onError: (String) -> Unit
+    ) {
+        val cleanId = userId.trim()
+        when {
+            cleanId.length < 3 -> {
+                onError("ইউজার আইডি কমপক্ষে ৩ অক্ষরের হতে হবে।")
+                return
+            }
+            password.length < 6 -> {
+                onError("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।")
+                return
+            }
+            password != confirmPassword -> {
+                onError("দুটি পাসওয়ার্ড মেলেনি।")
+                return
+            }
+        }
+        viewModelScope.launch {
+            val salt = LocalAdminAuthHelper.generateSaltBase64()
+            val hash = LocalAdminAuthHelper.hashPasswordBase64(password, salt)
+            prefs.saveLocalAdminCredentials(cleanId, salt, hash)
+            _uiState.update {
+                it.copy(
+                    adminSession = AdminSession(
+                        firebaseUser = null,
+                        role = AdminRole.MAIN_ADMIN,
+                        displayName = actorLabel.ifBlank { MosqueConstants.MAIN_ADMIN_NAME },
+                        email = cleanId,
+                        checkingRole = false,
+                        isLocalAuth = true,
+                        localUserId = cleanId
+                    ),
+                    adminSubScreen = AdminSubScreen.DASHBOARD,
+                    localAdminConfigured = true,
+                    localAdminUserId = cleanId,
+                    toastMessage = "অ্যাডমিন আইডি ও পাসওয়ার্ড সংরক্ষিত হয়েছে এবং লগইন সম্পন্ন হয়েছে।"
+                )
+            }
+        }
+    }
+
+    fun loginWithLocalCredentials(
+        userId: String,
+        password: String,
+        actorLabel: String,
+        onError: (String) -> Unit
+    ) {
+        val cleanId = userId.trim()
+        if (cleanId.isBlank() || password.isBlank()) {
+            onError("ইউজার আইডি এবং পাসওয়ার্ড উভয়ই লিখুন।")
+            return
+        }
+        viewModelScope.launch {
+            // Ensure default shared credential hash is ready even on immediate login tap
+            if (prefs.localAdminUserIdFlow.first().isBlank()) {
+                val salt = LocalAdminAuthHelper.generateSaltBase64()
+                val hash = LocalAdminAuthHelper.hashPasswordBase64(
+                    LocalAdminAuthHelper.DEFAULT_SHARED_PASSWORD,
+                    salt
+                )
+                prefs.saveLocalAdminCredentials(
+                    LocalAdminAuthHelper.DEFAULT_SHARED_USER_ID,
+                    salt,
+                    hash
+                )
+            }
+            val ok = prefs.verifyLocalAdminCredentials(cleanId, password, LocalAdminAuthHelper::verifyPassword)
+            if (!ok) {
+                onError("ইউজার আইডি বা পাসওয়ার্ড সঠিক নয়।")
+                return@launch
+            }
+            val displayLabel = if (actorLabel == "অ্যাডমিন") {
+                "${MosqueConstants.MAIN_ADMIN_NAME} (অ্যাডমিন)"
+            } else {
+                actorLabel.ifBlank { MosqueConstants.MAIN_ADMIN_NAME }
+            }
+            _uiState.update {
+                it.copy(
+                    adminSession = AdminSession(
+                        firebaseUser = null,
+                        role = AdminRole.MAIN_ADMIN,
+                        displayName = displayLabel,
+                        email = cleanId,
+                        checkingRole = false,
+                        isLocalAuth = true,
+                        localUserId = cleanId
+                    ),
+                    adminSubScreen = AdminSubScreen.DASHBOARD,
+                    toastMessage = "স্বাগতম, $displayLabel"
+                )
+            }
+        }
+    }
+
+    fun updateLocalAdminCredentials(
+        currentPassword: String,
+        newUserId: String,
+        newPassword: String,
+        confirmPassword: String,
+        onResult: (ok: Boolean, msg: String) -> Unit
+    ) {
+        val cleanId = newUserId.trim()
+        when {
+            cleanId.length < 3 -> {
+                onResult(false, "নতুন ইউজার আইডি কমপক্ষে ৩ অক্ষরের হতে হবে।")
+                return
+            }
+            newPassword.length < 6 -> {
+                onResult(false, "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।")
+                return
+            }
+            newPassword != confirmPassword -> {
+                onResult(false, "নতুন পাসওয়ার্ড দুটি মেলেনি।")
+                return
+            }
+        }
+        viewModelScope.launch {
+            val configured = _uiState.value.localAdminConfigured
+            if (configured) {
+                val ok = prefs.verifyLocalAdminPasswordOnly(currentPassword, LocalAdminAuthHelper::verifyPassword)
+                if (!ok) {
+                    onResult(false, "বর্তমান পাসওয়ার্ড সঠিক নয়।")
+                    return@launch
+                }
+            }
+            val salt = LocalAdminAuthHelper.generateSaltBase64()
+            val hash = LocalAdminAuthHelper.hashPasswordBase64(newPassword, salt)
+            prefs.saveLocalAdminCredentials(cleanId, salt, hash)
+            _uiState.update {
+                it.copy(
+                    localAdminConfigured = true,
+                    localAdminUserId = cleanId,
+                    adminSession = if (it.adminSession.isLocalAuth) {
+                        it.adminSession.copy(localUserId = cleanId, email = cleanId)
+                    } else it.adminSession
+                )
+            }
+            onResult(true, "অ্যাডমিন আইডি ও পাসওয়ার্ড সফলভাবে আপডেট হয়েছে।")
+        }
+    }
+
+    fun signOutAdmin() {
+        _uiState.update {
+            it.copy(
+                adminSession = AdminSession(),
+                adminSubScreen = AdminSubScreen.DASHBOARD,
+                toastMessage = "লগআউট সম্পন্ন হয়েছে।"
+            )
+        }
+    }
 
     // ---- Sync ----
     fun syncNow() {

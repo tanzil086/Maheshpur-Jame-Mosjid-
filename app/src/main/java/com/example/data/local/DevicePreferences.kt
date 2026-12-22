@@ -22,11 +22,15 @@ class DevicePreferences(private val context: Context) {
         val LAST_SYNC_MILLIS = longPreferencesKey("last_sync_millis")
         val LAST_BACKUP_MILLIS = longPreferencesKey("last_backup_millis")
         val NOTIF_PROMPTED = booleanPreferencesKey("notif_prompted")
+        val LOCAL_ADMIN_USER_ID = stringPreferencesKey("local_admin_user_id")
+        val LOCAL_ADMIN_SALT = stringPreferencesKey("local_admin_salt")
+        val LOCAL_ADMIN_HASH = stringPreferencesKey("local_admin_hash")
     }
 
     val darkModeFlow: Flow<Boolean?> = context.mosqueDataStore.data.map { it[Keys.DARK_MODE] }
     val lastSyncMillisFlow: Flow<Long> = context.mosqueDataStore.data.map { it[Keys.LAST_SYNC_MILLIS] ?: 0L }
     val lastBackupMillisFlow: Flow<Long> = context.mosqueDataStore.data.map { it[Keys.LAST_BACKUP_MILLIS] ?: 0L }
+    val localAdminUserIdFlow: Flow<String> = context.mosqueDataStore.data.map { it[Keys.LOCAL_ADMIN_USER_ID].orEmpty() }
 
     suspend fun getOrCreateDeviceCode(): String {
         val current = context.mosqueDataStore.data.first()[Keys.DEVICE_CODE]
@@ -62,5 +66,38 @@ class DevicePreferences(private val context: Context) {
 
     suspend fun setNotifPrompted() {
         context.mosqueDataStore.edit { it[Keys.NOTIF_PROMPTED] = true }
+    }
+
+    suspend fun saveLocalAdminCredentials(userId: String, saltBase64: String, hashBase64: String) {
+        context.mosqueDataStore.edit { prefs ->
+            prefs[Keys.LOCAL_ADMIN_USER_ID] = userId.trim()
+            prefs[Keys.LOCAL_ADMIN_SALT] = saltBase64
+            prefs[Keys.LOCAL_ADMIN_HASH] = hashBase64
+        }
+    }
+
+    suspend fun verifyLocalAdminCredentials(
+        userId: String,
+        password: String,
+        verifier: (password: String, salt: String, hash: String) -> Boolean
+    ): Boolean {
+        val data = context.mosqueDataStore.data.first()
+        val storedId = data[Keys.LOCAL_ADMIN_USER_ID].orEmpty()
+        val storedSalt = data[Keys.LOCAL_ADMIN_SALT].orEmpty()
+        val storedHash = data[Keys.LOCAL_ADMIN_HASH].orEmpty()
+        if (storedId.isBlank() || storedSalt.isBlank() || storedHash.isBlank()) return false
+        if (!storedId.equals(userId.trim(), ignoreCase = true)) return false
+        return verifier(password, storedSalt, storedHash)
+    }
+
+    suspend fun verifyLocalAdminPasswordOnly(
+        password: String,
+        verifier: (password: String, salt: String, hash: String) -> Boolean
+    ): Boolean {
+        val data = context.mosqueDataStore.data.first()
+        val storedSalt = data[Keys.LOCAL_ADMIN_SALT].orEmpty()
+        val storedHash = data[Keys.LOCAL_ADMIN_HASH].orEmpty()
+        if (storedSalt.isBlank() || storedHash.isBlank()) return false
+        return verifier(password, storedSalt, storedHash)
     }
 }

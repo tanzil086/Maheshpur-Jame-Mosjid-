@@ -28,7 +28,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
-import com.example.auth.attemptAutoSignIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
+import com.example.auth.LocalAdminAuthHelper
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutGoogle
 import com.example.data.model.AdminRole
@@ -42,158 +48,141 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.theme.*
 import com.example.util.BanglaUtils
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminAuthGateScreen(
     state: MosqueUiState,
-    onAuthSuccess: () -> Unit,
-    onSignOutComplete: () -> Unit,
+    onLocalLogin: (userId: String, password: String, actorLabel: String, onError: (String) -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
-    var isLoading by remember { mutableStateOf(false) }
+    var selectedRole by remember { mutableStateOf(LocalAdminAuthHelper.LOGIN_ROLES.first()) }
+    var roleMenuExpanded by remember { mutableStateOf(false) }
+    var userId by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        if (state.adminSession.firebaseUser == null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                onAuthSuccess = onAuthSuccess,
-                onUnauthenticated = {},
-                scope = scope
-            )
-        }
-    }
-
-    val session = state.adminSession
     MosqueWatermarkBackground(modifier = modifier.fillMaxSize(), alpha = 0.07f) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(20.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 460.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Surface(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 3.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                MosqueLogoBadge(logoLocalPath = state.profile.logoLocalPath, size = 76.dp)
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "অ্যাডমিন প্যানেল লগইন",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    state.profile.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MosqueLogoBadge(logoLocalPath = state.profile.logoLocalPath, size = 76.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "অ্যাডমিন লগইন",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(20.dp))
 
-                when {
-                    session.checkingRole -> {
-                        CircularProgressIndicator(color = EmeraldDeep)
-                        Spacer(Modifier.height(10.dp))
-                        Text("অনুমতি যাচাই করা হচ্ছে...", style = MaterialTheme.typography.bodySmall)
-                    }
-                    session.firebaseUser != null && session.role == null -> {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = StatusErrorBg,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Rounded.Block, contentDescription = null, tint = StatusError)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    "অননুমোদিত অ্যাকাউন্ট",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = StatusError
-                                )
-                                Text(
-                                    "${session.email} অ্যাডমিন তালিকায় নিবন্ধিত নয়। Main Admin (${MosqueConstants.MAIN_ADMIN_NAME})-এর সাথে যোগাযোগ করুন।",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = StatusError,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        OutlinedButton(
-                            onClick = { signOutGoogle(credentialManager, scope, onSignOutComplete) },
-                            modifier = Modifier.fillMaxWidth().testTag("admin_unauthorized_signout_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("অন্য অ্যাকাউন্ট দিয়ে চেষ্টা করুন")
-                        }
-                    }
-                    else -> {
-                        Text(
-                            "নিরাপদ Role-Based অ্যাক্সেসের জন্য অনুমোদিত Google অ্যাকাউন্ট দিয়ে সাইন ইন করুন।",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
+                    // পদঃ ড্রপ-ডাউন বাটন
+                    ExposedDropdownMenuBox(
+                        expanded = roleMenuExpanded,
+                        onExpandedChange = { roleMenuExpanded = !roleMenuExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedRole,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("পদ") },
+                            leadingIcon = { Icon(Icons.Rounded.Badge, contentDescription = null) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleMenuExpanded) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .testTag("admin_role_dropdown")
                         )
-                        Spacer(Modifier.height(12.dp))
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = EmeraldMist,
-                            modifier = Modifier.fillMaxWidth()
+                        ExposedDropdownMenu(
+                            expanded = roleMenuExpanded,
+                            onDismissRequest = { roleMenuExpanded = false }
                         ) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("অনুমোদিত ৪টি পদ:", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = EmeraldDeep)
-                                Text("১. Main Admin — ${MosqueConstants.MAIN_ADMIN_NAME} (সাংগঠনিক সম্পাদক)", style = MaterialTheme.typography.bodySmall)
-                                Text("২. সভাপতি • ৩. সাধারণ সম্পাদক • ৪. অর্থ সম্পাদক", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Button(
-                            onClick = {
-                                errorMsg = null
-                                isLoading = true
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = { isLoading = false; onAuthSuccess() },
-                                    onAuthError = { msg -> isLoading = false; errorMsg = msg },
-                                    scope = scope,
-                                    onAuthCancelled = { isLoading = false }
+                            LocalAdminAuthHelper.LOGIN_ROLES.forEach { roleName ->
+                                DropdownMenuItem(
+                                    text = { Text(roleName) },
+                                    onClick = {
+                                        selectedRole = roleName
+                                        roleMenuExpanded = false
+                                    }
                                 )
-                            },
-                            enabled = !isLoading,
-                            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("google_sign_in_button")
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Google দিয়ে সাইন ইন করুন", style = MaterialTheme.typography.labelLarge)
                             }
                         }
-                        errorMsg?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = StatusError, textAlign = TextAlign.Center)
-                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // ইউজার আইডি
+                    OutlinedTextField(
+                        value = userId,
+                        onValueChange = { userId = it; errorMsg = null },
+                        label = { Text("ইউজার আইডি") },
+                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("local_admin_user_id_input")
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // পাসওয়ার্ড
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; errorMsg = null },
+                        label = { Text("পাসওয়ার্ড") },
+                        leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (showPassword) "পাসওয়ার্ড লুকান" else "পাসওয়ার্ড দেখুন"
+                                )
+                            }
+                        },
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("local_admin_password_input")
+                    )
+
+                    errorMsg?.let {
+                        Spacer(Modifier.height(10.dp))
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = StatusError, textAlign = TextAlign.Center)
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    Button(
+                        onClick = {
+                            errorMsg = null
+                            onLocalLogin(userId, password, selectedRole) { msg ->
+                                errorMsg = msg
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp).testTag("local_admin_submit_button")
+                    ) {
+                        Icon(Icons.Rounded.Login, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("লগইন করুন", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
-    }
     }
 }
 
@@ -222,15 +211,15 @@ fun AdminDashboardScreen(
 
     val tiles = remember(role, s, state.musallis.size, state.pendingSyncCount) {
         buildList {
+            if (role.canManagePeople || role == AdminRole.PRESIDENT) {
+                add(DashboardTile(AdminSubScreen.PEOPLE, "কমিটি ও তথ্য আপডেট", "পদ, নাম, ছবি ও মোবাইল নং", Icons.Rounded.Groups, EmeraldMid))
+                add(DashboardTile(AdminSubScreen.MUSALLIS, "মুসল্লি তালিকা ও প্রোফাইল", "ডাটা এন্ট্রি, Excel ও PDF", Icons.Rounded.ContactPage, EmeraldRich))
+            }
             if (role.canManageFinance || role == AdminRole.PRESIDENT || role == AdminRole.SECRETARY) {
-                add(DashboardTile(AdminSubScreen.DONATIONS, "অনুদান ও রসিদ", "A5 PDF ও বাতিল ইতিহাস", Icons.Rounded.ReceiptLong, EmeraldDeep, s.pendingCancelsCount))
+                add(DashboardTile(AdminSubScreen.DONATIONS, "অনুদান ও ডিজিটাল রসিদ", "হুবহু আদায় রশিদ ও PDF", Icons.Rounded.ReceiptLong, EmeraldDeep, s.pendingCancelsCount))
             }
             add(DashboardTile(AdminSubScreen.FINANCE, "আয়-ব্যয় হিসাব", "অনুমোদন ও ভাউচার", Icons.Rounded.AccountBalanceWallet, StatusSuccess, s.pendingExpensesCount))
             add(DashboardTile(AdminSubScreen.REPORTS, "রিপোর্ট ও চার্ট", "PDF ও Excel CSV", Icons.Rounded.BarChart, GoldDeep))
-            if (role.canManagePeople || role == AdminRole.PRESIDENT) {
-                add(DashboardTile(AdminSubScreen.MUSALLIS, "মুসল্লি ডিরেক্টরি", "${BanglaUtils.toBanglaDigits(state.musallis.size)} জন • Excel/CSV ইমপোর্ট", Icons.Rounded.ContactPage, EmeraldRich))
-                add(DashboardTile(AdminSubScreen.PEOPLE, "কমিটি ও দায়িত্বপ্রাপ্ত", "উপদেষ্টা সর্বোচ্চ ৫ জন", Icons.Rounded.Groups, EmeraldMid))
-            }
             if (role.canPublishNotice || role == AdminRole.CASHIER) {
                 add(DashboardTile(AdminSubScreen.NOTICES_EVENTS, "নোটিশ ও জানাজা", "মাহফিল ও ঘোষণা", Icons.Rounded.Campaign, GoldPrimary))
             }
@@ -239,9 +228,9 @@ fun AdminDashboardScreen(
                 add(DashboardTile(AdminSubScreen.SIGNATURES, "স্বাক্ষর ব্যবস্থাপনা", "ডকুমেন্ট অনুযায়ী স্বাক্ষর", Icons.Rounded.Draw, GoldDeep))
             }
             if (role.canManageAdmins || role.canViewAuditLogs) {
-                add(DashboardTile(AdminSubScreen.ADMINS, "অ্যাডমিন ও অডিট লগ", "Role ও নিরাপত্তা লগ", Icons.Rounded.AdminPanelSettings, EmeraldInk))
+                add(DashboardTile(AdminSubScreen.ADMINS, "অ্যাডমিন ও অডিট লগ", "নিরাপত্তা ও কার্যক্রমের লগ", Icons.Rounded.AdminPanelSettings, EmeraldInk))
             }
-            add(DashboardTile(AdminSubScreen.SETTINGS_BACKUP, "সেটিংস ও ব্যাকআপ", "সিঙ্ক, JSON ও সময়সূচি", Icons.Rounded.SettingsBackupRestore, StatusWarning, state.pendingSyncCount))
+            add(DashboardTile(AdminSubScreen.SETTINGS_BACKUP, "সেটিংস ও ব্যাকআপ", "মসজিদ তথ্য, পাসওয়ার্ড ও JSON", Icons.Rounded.SettingsBackupRestore, StatusWarning, state.pendingSyncCount))
         }
     }
 
@@ -270,7 +259,13 @@ fun AdminDashboardScreen(
                                 }
                             }
                             IconButton(
-                                onClick = { signOutGoogle(credentialManager, scope, onSignOut) },
+                                onClick = {
+                                    if (state.adminSession.isLocalAuth) {
+                                        onSignOut()
+                                    } else {
+                                        signOutGoogle(credentialManager, scope, onSignOut)
+                                    }
+                                },
                                 modifier = Modifier.testTag("admin_sign_out_button")
                             ) {
                                 Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "লগআউট", tint = Color.White)
@@ -305,7 +300,15 @@ fun AdminDashboardScreen(
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                             color = Color.White
                                         )
-                                        Text(if (state.isOnline) "অনলাইন — ট্যাপ করে সিঙ্ক করুন" else "অফলাইন — Room-এ সংরক্ষিত হচ্ছে", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.78f))
+                                        Text(
+                                            when {
+                                                state.adminSession.isLocalAuth -> "লোকাল মোড — Room-এ সংরক্ষিত (ক্লাউড সিঙ্কের জন্য Google ঐচ্ছিক)"
+                                                state.isOnline -> "অনলাইন — ট্যাপ করে সিঙ্ক করুন"
+                                                else -> "অফলাইন — Room-এ সংরক্ষিত হচ্ছে"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.78f)
+                                        )
                                     }
                                 }
                                 Icon(Icons.Rounded.Refresh, contentDescription = "পুনরায় সিঙ্ক", tint = GoldBright, modifier = Modifier.size(20.dp))

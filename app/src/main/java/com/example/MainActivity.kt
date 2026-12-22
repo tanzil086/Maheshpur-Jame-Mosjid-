@@ -55,7 +55,6 @@ private val mainTabs = listOf(
     NavTabMeta(MainTab.HOME, Icons.Rounded.Mosque, Icons.Outlined.Mosque),
     NavTabMeta(MainTab.PRAYER, Icons.Rounded.Schedule, Icons.Outlined.Schedule),
     NavTabMeta(MainTab.COMMUNITY, Icons.Rounded.Groups, Icons.Outlined.Groups),
-    NavTabMeta(MainTab.GUIDE, Icons.Rounded.MenuBook, Icons.Outlined.MenuBook),
     NavTabMeta(MainTab.ADMIN, Icons.Rounded.AdminPanelSettings, Icons.Outlined.AdminPanelSettings)
 )
 
@@ -187,18 +186,19 @@ fun MosqueAppRoot(vm: MosqueViewModel) {
                             if (!session.isAuthorizedAdmin) {
                                 AdminAuthGateScreen(
                                     state = state,
-                                    onAuthSuccess = { vm.refreshAuthState() },
-                                    onSignOutComplete = { vm.showMessage("সাইন আউট সম্পন্ন হয়েছে।") },
+                                    onLocalLogin = { uid, pw, actor, onErr ->
+                                        vm.loginWithLocalCredentials(uid, pw, actor, onErr)
+                                    },
                                     modifier = contentMod
                                 )
                             } else {
-                                key(session.firebaseUser!!.uid) {
+                                key(session.sessionKey) {
                                     when (state.adminSubScreen) {
                                         AdminSubScreen.DASHBOARD -> AdminDashboardScreen(
                                             state = state,
                                             onOpenScreen = { vm.openAdminScreen(it) },
                                             onSyncNow = { vm.syncNow() },
-                                            onSignOut = { vm.showMessage("সাইন আউট সম্পন্ন হয়েছে।") },
+                                            onSignOut = { vm.signOutAdmin() },
                                             modifier = contentMod
                                         )
                                         AdminSubScreen.DONATIONS -> DonationsAndReceiptsScreen(state, vm, contentMod)

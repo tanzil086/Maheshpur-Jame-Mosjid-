@@ -487,6 +487,81 @@ fun SettingsAndBackupScreen(
                 }
             }
         }
+        item {
+            var currentPw by remember { mutableStateOf("") }
+            var newUid by remember(state.localAdminUserId) { mutableStateOf(state.localAdminUserId) }
+            var newPw by remember { mutableStateOf("") }
+            var confirmPw by remember { mutableStateOf("") }
+            var credFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("শেয়ার্ড অ্যাডমিন আইডি ও পাসওয়ার্ড", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        "সভাপতি, সেক্রেটারি, ক্যাশিয়ার ও আপনি একই আইডি ও পাসওয়ার্ড ব্যবহার করে লগইন করতে পারবেন।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (state.localAdminConfigured) {
+                        OutlinedTextField(
+                            value = currentPw,
+                            onValueChange = { currentPw = it; credFeedback = null },
+                            label = { Text("বর্তমান পাসওয়ার্ড") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    OutlinedTextField(
+                        value = newUid,
+                        onValueChange = { newUid = it; credFeedback = null },
+                        label = { Text("ইউজার আইডি") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newPw,
+                        onValueChange = { newPw = it; credFeedback = null },
+                        label = { Text("নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPw,
+                        onValueChange = { confirmPw = it; credFeedback = null },
+                        label = { Text("নতুন পাসওয়ার্ড পুনরায়") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    credFeedback?.let { (ok, msg) ->
+                        Text(msg, style = MaterialTheme.typography.bodySmall, color = if (ok) StatusSuccess else StatusError)
+                    }
+                    Button(
+                        onClick = {
+                            vm.updateLocalAdminCredentials(currentPw, newUid, newPw, confirmPw) { ok, msg ->
+                                credFeedback = ok to msg
+                                if (ok) {
+                                    currentPw = ""
+                                    newPw = ""
+                                    confirmPw = ""
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.localAdminConfigured) "আইডি ও পাসওয়ার্ড আপডেট করুন" else "আইডি ও পাসওয়ার্ড সেট করুন")
+                    }
+                }
+            }
+        }
     }
 
     showRestoreConfirm?.let { uri ->

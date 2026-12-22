@@ -100,15 +100,12 @@ fun CommunityScreen(
                     }
                 }
                 CommunitySubTab.ADVISORY -> {
-                    item {
-                        StatusBadge("উপদেষ্টা পরিষদ: ${BanglaUtils.toBanglaDigits(state.advisory.size)} / ৫ জন", GoldSoft, GoldDeep)
-                    }
                     if (state.advisory.isEmpty()) {
                         item {
                             EmptyStateCard(
                                 icon = Icons.Rounded.VolunteerActivism,
                                 title = "উপদেষ্টা পরিষদের তথ্য নেই",
-                                message = "অ্যাডমিন প্যানেল থেকে সর্বোচ্চ ৫ জন উপদেষ্টা যুক্ত করা যাবে।"
+                                message = "অ্যাডমিন প্যানেল থেকে উপদেষ্টা পরিষদের তথ্য যুক্ত করা যাবে।"
                             )
                         }
                     } else {
