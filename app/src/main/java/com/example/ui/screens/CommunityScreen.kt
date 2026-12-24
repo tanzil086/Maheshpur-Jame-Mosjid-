@@ -23,6 +23,7 @@ import com.example.data.model.MosqueEventType
 import com.example.data.model.NoticeEntity
 import com.example.ui.MosqueUiState
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.IslamicStatusHeader
 import com.example.ui.components.LocalImageOrFallback
 import com.example.ui.components.MosqueWatermarkBackground
 import com.example.ui.components.StatusBadge
@@ -42,17 +43,24 @@ private enum class CommunitySubTab(val labelBn: String) {
 fun CommunityScreen(
     state: MosqueUiState,
     onExportNoticePdf: (NoticeEntity, Boolean) -> Unit = { _, _ -> },
+    onToggleTheme: () -> Unit = {},
+    onNavigatePrayer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = mosqueColors
     var subTab by remember { mutableStateOf(CommunitySubTab.COMMITTEE) }
 
-    MosqueWatermarkBackground(modifier = modifier.fillMaxSize(), alpha = 0.055f) {
+    MosqueWatermarkBackground(modifier = modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("মসজিদ পরিবার ও কার্যক্রম", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-            Text("পরিচালনা কমিটি, নোটিশ, জানাজা-মাহফিল ও নির্মাণ অগ্রগতি", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        IslamicStatusHeader(
+            prayerTimes = state.prayerTimes,
+            nowMillis = state.nowMillis,
+            sectionTitle = "কমিটি ও কার্যক্রম",
+            onToggleTheme = onToggleTheme,
+            onPrayerClick = onNavigatePrayer,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+        )
 
         Row(
             modifier = Modifier
@@ -156,17 +164,17 @@ fun CommunityScreen(
                         items(state.notices, key = { it.id }) { n ->
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                color = colors.cardGlass,
+                                border = BorderStroke(1.dp, colors.cardGlassBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        StatusBadge(n.category, EmeraldSoft, EmeraldDeep)
-                                        Text("${n.dateText} ${n.timeText}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        StatusBadge(n.category, colors.emeraldTintBg, colors.accentEmerald)
+                                        Text("${n.dateText} ${n.timeText}", style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
                                     }
-                                    Text(n.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                                    Text(n.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(n.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
+                                    Text(n.description, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText)
                                     if (!n.posterLocalPath.isNullOrBlank()) {
                                         LocalImageOrFallback(
                                             localPath = n.posterLocalPath,
@@ -207,28 +215,29 @@ fun CommunityScreen(
                             val isJanaza = ev.eventType == MosqueEventType.JANAZA.name
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, if (isJanaza) StatusError.copy(alpha = 0.25f) else GoldPrimary.copy(alpha = 0.4f)),
+                                color = colors.cardGlass,
+                                border = BorderStroke(1.dp, if (isJanaza) colors.errorText.copy(alpha = 0.35f) else GoldPrimary.copy(alpha = 0.42f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         StatusBadge(
                                             if (isJanaza) "জানাজার নামাজ" else "মাহফিল",
-                                            if (isJanaza) StatusErrorBg else GoldSoft,
-                                            if (isJanaza) StatusError else GoldDeep
+                                            if (isJanaza) colors.errorBg else colors.goldTintBg,
+                                            if (isJanaza) colors.errorText else colors.accentGold
                                         )
-                                        Text("${ev.dateText} • ${ev.timeText}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${ev.dateText} • ${ev.timeText}", style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
                                     }
-                                    Text(ev.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                    Text(ev.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                                     if (ev.secondaryName.isNotBlank()) {
                                         Text(
                                             if (isJanaza) "পিতার নাম: ${ev.secondaryName}" else "বক্তাবৃন্দ: ${ev.secondaryName}",
-                                            style = MaterialTheme.typography.bodySmall
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.bodyText
                                         )
                                     }
-                                    Text("স্থান / ঠিকানা: ${ev.addressOrVenue}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (ev.details.isNotBlank()) Text(ev.details, style = MaterialTheme.typography.bodySmall)
+                                    Text("স্থান / ঠিকানা: ${ev.addressOrVenue}", style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
+                                    if (ev.details.isNotBlank()) Text(ev.details, style = MaterialTheme.typography.bodySmall, color = colors.bodyText)
                                 }
                             }
                         }
@@ -247,8 +256,8 @@ fun CommunityScreen(
                         items(state.projects, key = { it.id }) { pr ->
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                color = colors.cardGlass,
+                                border = BorderStroke(1.dp, colors.cardGlassBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -262,27 +271,27 @@ fun CommunityScreen(
                                         )
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text(pr.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                                        StatusBadge("অগ্রগতি ${BanglaUtils.toBanglaDigits(pr.progressPercent)}%", EmeraldSoft, EmeraldDeep)
+                                        Text(pr.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
+                                        StatusBadge("অগ্রগতি ${BanglaUtils.toBanglaDigits(pr.progressPercent)}%", colors.emeraldTintBg, colors.accentEmerald)
                                     }
                                     if (pr.description.isNotBlank()) {
-                                        Text(pr.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(pr.description, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                                     }
                                     LinearProgressIndicator(
                                         progress = { (pr.progressPercent / 100f).coerceIn(0f, 1f) },
                                         modifier = Modifier.fillMaxWidth().height(9.dp),
-                                        color = EmeraldDeep,
-                                        trackColor = EmeraldSoft
+                                        color = colors.accentEmerald,
+                                        trackColor = colors.emeraldTintBg
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("বাজেট: ${BanglaUtils.formatTakaPlain(pr.budget)}", style = MaterialTheme.typography.labelSmall)
-                                        Text("সংগ্রহ: ${BanglaUtils.formatTakaPlain(pr.collected)}", style = MaterialTheme.typography.labelSmall, color = StatusSuccess)
-                                        Text("ব্যয়: ${BanglaUtils.formatTakaPlain(pr.spent)}", style = MaterialTheme.typography.labelSmall, color = StatusError)
+                                        Text("বাজেট: ${BanglaUtils.formatTakaPlain(pr.budget)}", style = MaterialTheme.typography.labelSmall, color = colors.bodyText)
+                                        Text("সংগ্রহ: ${BanglaUtils.formatTakaPlain(pr.collected)}", style = MaterialTheme.typography.labelSmall, color = colors.successText)
+                                        Text("ব্যয়: ${BanglaUtils.formatTakaPlain(pr.spent)}", style = MaterialTheme.typography.labelSmall, color = colors.errorText)
                                     }
                                     Text(
                                         "অবশিষ্ট তহবিল: ${BanglaUtils.formatTaka(pr.collected - pr.spent)}",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = GoldDeep
+                                        color = colors.accentGold
                                     )
                                 }
                             }
@@ -304,10 +313,11 @@ private fun PersonDirectoryCard(
     photoPath: String?,
     onCall: () -> Unit
 ) {
+    val colors = mosqueColors
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = colors.cardGlass,
+        border = BorderStroke(1.dp, colors.cardGlassBorder),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -317,18 +327,18 @@ private fun PersonDirectoryCard(
             LocalImageOrFallback(localPath = photoPath, contentDescription = name, modifier = Modifier.size(56.dp))
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                StatusBadge(badge, EmeraldSoft, EmeraldDeep)
-                Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                StatusBadge(badge, colors.emeraldTintBg, colors.accentEmerald)
+                Text(name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                 if (phone.isNotBlank()) {
-                    Text(BanglaUtils.toBanglaDigits(phone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(BanglaUtils.toBanglaDigits(phone), style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                 }
                 if (!note.isNullOrBlank()) {
-                    Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(note, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                 }
             }
             if (phone.isNotBlank()) {
                 IconButton(onClick = onCall) {
-                    Icon(Icons.Rounded.Call, contentDescription = "কল করুন", tint = EmeraldDeep)
+                    Icon(Icons.Rounded.Call, contentDescription = "কল করুন", tint = colors.accentEmerald)
                 }
             }
         }

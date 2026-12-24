@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,13 +21,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.R
 import com.example.data.model.PrayerTimeEntity
 import com.example.ui.MosqueUiState
 import com.example.ui.components.IslamicSectionHeader
+import com.example.ui.components.IslamicStatusHeader
 import com.example.ui.components.MosqueWatermarkBackground
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.computeNextPrayer
@@ -39,9 +44,12 @@ fun PrayerScheduleScreen(
     state: MosqueUiState,
     onToggleNotification: (PrayerTimeEntity, Boolean, Boolean) -> Unit,
     onAdminEditTime: (PrayerTimeEntity, String, String) -> Unit,
+    onToggleTheme: () -> Unit = {},
+    onOpenRamadan: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = mosqueColors
     var showMonthly by remember { mutableStateOf(false) }
     var editingPrayer by remember { mutableStateOf<PrayerTimeEntity?>(null) }
     var pendingToggle by remember { mutableStateOf<Triple<PrayerTimeEntity, Boolean, Boolean>?>(null) }
@@ -67,50 +75,20 @@ fun PrayerScheduleScreen(
     val nextPrayer = remember(state.prayerTimes, state.nowMillis) { computeNextPrayer(state.prayerTimes, state.nowMillis) }
     val canEdit = state.adminSession.role?.canPublishNotice == true
 
-    MosqueWatermarkBackground(modifier = modifier.fillMaxSize(), alpha = 0.055f) {
+    MosqueWatermarkBackground(modifier = modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Spacer(Modifier.statusBarsPadding())
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = EmeraldDeep
-            ) {
-                Box(
-                    modifier = Modifier.background(Brush.linearGradient(listOf(EmeraldDeep, EmeraldRich))).padding(18.dp)
-                ) {
-                    Column {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("নামাজের সময়সূচি", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                            StatusBadge(BanglaUtils.formatHijriDateBn(state.nowMillis), GoldPrimary, Color.White)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "${BanglaUtils.formatBanglaDate(state.nowMillis)} • ${BanglaUtils.formatEnglishDateBn(state.nowMillis)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        Surface(shape = RoundedCornerShape(14.dp), color = Color.White.copy(alpha = 0.14f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text("পরবর্তী জামাত", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
-                                    Text("${nextPrayer.prayerNameBn} — ${nextPrayer.jamaatTimeFormatted}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = GoldBright)
-                                }
-                                Text(BanglaUtils.formatCountdownBn(nextPrayer.remainingSeconds), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                            }
-                        }
-                    }
-                }
-            }
+            IslamicStatusHeader(
+                prayerTimes = state.prayerTimes,
+                nowMillis = state.nowMillis,
+                sectionTitle = "নামাজের সময়সূচি",
+                onToggleTheme = onToggleTheme
+            )
         }
 
         item {
@@ -132,20 +110,56 @@ fun PrayerScheduleScreen(
             }
         }
 
+        item {
+            val todayRamadan = state.ramadanSchedule.currentDaySchedule
+            Surface(
+                onClick = onOpenRamadan,
+                shape = RoundedCornerShape(14.dp),
+                color = colors.goldTintBg,
+                border = BorderStroke(1.dp, colors.accentGold.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_nav_roja),
+                        contentDescription = "রোজা",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(32.dp)
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("রোজা: সেহরি ও ইফতারের সময়সূচি", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
+                        Text(
+                            "সেহরি: ${BanglaUtils.formatTime24hToBn(todayRamadan.sehriEnd24h)} • ইফতার: ${BanglaUtils.formatTime24hToBn(todayRamadan.iftar24h)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accentGold
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.accentGold)
+                }
+            }
+        }
+
         if (!showMonthly) {
             items(state.prayerTimes, key = { it.prayerKey }) { prayer ->
                 val isNext = prayer.nameBn == nextPrayer.prayerNameBn
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = if (isNext) EmeraldMist else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(if (isNext) 1.5.dp else 1.dp, if (isNext) EmeraldDeep else MaterialTheme.colorScheme.outlineVariant)
+                    color = if (isNext) colors.emeraldMistBg else colors.cardGlass,
+                    border = BorderStroke(
+                        if (isNext) 1.5.dp else 1.dp,
+                        if (isNext) colors.accentEmerald else colors.cardGlassBorder
+                    )
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
-                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(if (isNext) EmeraldDeep else MaterialTheme.colorScheme.primaryContainer),
+                                    modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(if (isNext) EmeraldDeep else colors.emeraldTintBg),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -157,59 +171,69 @@ fun PrayerScheduleScreen(
                                             else -> Icons.Rounded.Bedtime
                                         },
                                         contentDescription = null,
-                                        tint = if (isNext) GoldBright else MaterialTheme.colorScheme.primary,
+                                        tint = if (isNext) GoldBright else colors.accentEmerald,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column {
-                                    Text(prayer.nameBn, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                                    if (isNext) Text("পরবর্তী ওয়াক্ত", style = MaterialTheme.typography.labelSmall, color = EmeraldDeep)
+                                    Text(prayer.nameBn, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
+                                    if (isNext) Text("পরবর্তী ওয়াক্ত", style = MaterialTheme.typography.labelSmall, color = colors.accentEmerald)
                                 }
                             }
                             if (canEdit) {
                                 IconButton(onClick = { editingPrayer = prayer }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "সময় পরিবর্তন করুন", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Rounded.Edit, contentDescription = "সময় পরিবর্তন করুন", tint = colors.accentEmerald)
                                 }
                             }
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)) {
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.emeraldTintBg.copy(alpha = 0.65f),
+                                border = BorderStroke(0.6.dp, colors.cardGlassBorder)
+                            ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column {
-                                        Text("আজান", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(BanglaUtils.formatTime24hToBn(prayer.azanTime), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                        Text("আজান", style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
+                                        Text(BanglaUtils.formatTime24hToBn(prayer.azanTime), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                                     }
                                     IconButton(onClick = { requestToggle(prayer, true, !prayer.azanNotifEnabled) }) {
                                         Icon(
                                             if (prayer.azanNotifEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
                                             contentDescription = "আজান অ্যালার্ট",
-                                            tint = if (prayer.azanNotifEnabled) EmeraldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (prayer.azanNotifEnabled) colors.accentEmerald else colors.mutedText,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                             }
-                            Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = GoldSoft.copy(alpha = 0.55f)) {
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.goldTintBg,
+                                border = BorderStroke(0.6.dp, GoldPrimary.copy(alpha = 0.35f))
+                            ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column {
-                                        Text("জামাত", style = MaterialTheme.typography.labelSmall, color = GoldDeep)
-                                        Text(BanglaUtils.formatTime24hToBn(prayer.jamaatTime), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = EmeraldInk)
+                                        Text("জামাত", style = MaterialTheme.typography.labelSmall, color = colors.accentGold)
+                                        Text(BanglaUtils.formatTime24hToBn(prayer.jamaatTime), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                                     }
                                     IconButton(onClick = { requestToggle(prayer, false, !prayer.jamaatNotifEnabled) }) {
                                         Icon(
                                             if (prayer.jamaatNotifEnabled) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
                                             contentDescription = "জামাত অ্যালার্ট",
-                                            tint = if (prayer.jamaatNotifEnabled) GoldDeep else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (prayer.jamaatNotifEnabled) colors.accentGold else colors.mutedText,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -230,16 +254,16 @@ fun PrayerScheduleScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = colors.emeraldTintBg,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(Modifier.padding(10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("তারিখ", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(0.9f))
-                        Text("ফজর", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                        Text("যোহর", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                        Text("আসর", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                        Text("মাগরিব", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                        Text("এশা", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                        Text("তারিখ", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(0.9f))
+                        Text("ফজর", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
+                        Text("যোহর", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
+                        Text("আসর", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
+                        Text("মাগরিব", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
+                        Text("এশা", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -247,17 +271,18 @@ fun PrayerScheduleScreen(
                 val isToday = day == today
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isToday) GoldSoft else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(if (isToday) 1.dp else 0.5.dp, if (isToday) GoldPrimary else MaterialTheme.colorScheme.outlineVariant),
+                    color = if (isToday) colors.goldTintBg else colors.cardGlass,
+                    border = BorderStroke(if (isToday) 1.dp else 0.5.dp, if (isToday) GoldPrimary else colors.cardGlassBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val rowColor = if (isToday) colors.accentGold else colors.bodyText
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(BanglaUtils.toBanglaDigits(day), style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal), modifier = Modifier.weight(0.9f))
-                        Text(BanglaUtils.toBanglaDigits(dailyMap["FAJR"]?.jamaatTime ?: "05:40"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        Text(BanglaUtils.toBanglaDigits(dailyMap["DHUHR"]?.jamaatTime ?: "13:15"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        Text(BanglaUtils.toBanglaDigits(dailyMap["ASR"]?.jamaatTime ?: "16:15"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        Text(BanglaUtils.toBanglaDigits(dailyMap["MAGHRIB"]?.jamaatTime ?: "17:25"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                        Text(BanglaUtils.toBanglaDigits(dailyMap["ISHA"]?.jamaatTime ?: "19:30"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                        Text(BanglaUtils.toBanglaDigits(day), style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal), color = rowColor, modifier = Modifier.weight(0.9f))
+                        Text(BanglaUtils.toBanglaDigits(dailyMap["FAJR"]?.jamaatTime ?: "05:40"), style = MaterialTheme.typography.labelSmall, color = rowColor, modifier = Modifier.weight(1f))
+                        Text(BanglaUtils.toBanglaDigits(dailyMap["DHUHR"]?.jamaatTime ?: "13:15"), style = MaterialTheme.typography.labelSmall, color = rowColor, modifier = Modifier.weight(1f))
+                        Text(BanglaUtils.toBanglaDigits(dailyMap["ASR"]?.jamaatTime ?: "16:15"), style = MaterialTheme.typography.labelSmall, color = rowColor, modifier = Modifier.weight(1f))
+                        Text(BanglaUtils.toBanglaDigits(dailyMap["MAGHRIB"]?.jamaatTime ?: "17:25"), style = MaterialTheme.typography.labelSmall, color = rowColor, modifier = Modifier.weight(1f))
+                        Text(BanglaUtils.toBanglaDigits(dailyMap["ISHA"]?.jamaatTime ?: "19:30"), style = MaterialTheme.typography.labelSmall, color = rowColor, modifier = Modifier.weight(1f))
                     }
                 }
             }

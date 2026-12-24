@@ -25,12 +25,14 @@ class DevicePreferences(private val context: Context) {
         val LOCAL_ADMIN_USER_ID = stringPreferencesKey("local_admin_user_id")
         val LOCAL_ADMIN_SALT = stringPreferencesKey("local_admin_salt")
         val LOCAL_ADMIN_HASH = stringPreferencesKey("local_admin_hash")
+        val RAMADAN_SCHEDULE_JSON = stringPreferencesKey("ramadan_schedule_json")
     }
 
     val darkModeFlow: Flow<Boolean?> = context.mosqueDataStore.data.map { it[Keys.DARK_MODE] }
     val lastSyncMillisFlow: Flow<Long> = context.mosqueDataStore.data.map { it[Keys.LAST_SYNC_MILLIS] ?: 0L }
     val lastBackupMillisFlow: Flow<Long> = context.mosqueDataStore.data.map { it[Keys.LAST_BACKUP_MILLIS] ?: 0L }
     val localAdminUserIdFlow: Flow<String> = context.mosqueDataStore.data.map { it[Keys.LOCAL_ADMIN_USER_ID].orEmpty() }
+    val ramadanScheduleJsonFlow: Flow<String> = context.mosqueDataStore.data.map { it[Keys.RAMADAN_SCHEDULE_JSON].orEmpty() }
 
     suspend fun getOrCreateDeviceCode(): String {
         val current = context.mosqueDataStore.data.first()[Keys.DEVICE_CODE]
@@ -99,5 +101,9 @@ class DevicePreferences(private val context: Context) {
         val storedHash = data[Keys.LOCAL_ADMIN_HASH].orEmpty()
         if (storedSalt.isBlank() || storedHash.isBlank()) return false
         return verifier(password, storedSalt, storedHash)
+    }
+
+    suspend fun saveRamadanScheduleJson(json: String) {
+        context.mosqueDataStore.edit { it[Keys.RAMADAN_SCHEDULE_JSON] = json }
     }
 }

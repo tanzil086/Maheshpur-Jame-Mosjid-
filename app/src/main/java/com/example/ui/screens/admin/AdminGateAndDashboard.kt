@@ -1,6 +1,8 @@
 package com.example.ui.screens.admin
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,13 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import androidx.credentials.CredentialManager
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +45,7 @@ import com.example.data.model.AdminRole
 import com.example.data.model.MosqueConstants
 import com.example.ui.AdminSubScreen
 import com.example.ui.MosqueUiState
+import com.example.ui.components.IslamicStatusHeader
 import com.example.ui.components.MetricStatCard
 import com.example.ui.components.MosqueLogoBadge
 import com.example.ui.components.MosqueWatermarkBackground
@@ -53,8 +58,11 @@ import com.example.util.BanglaUtils
 fun AdminAuthGateScreen(
     state: MosqueUiState,
     onLocalLogin: (userId: String, password: String, actorLabel: String, onError: (String) -> Unit) -> Unit,
+    onToggleTheme: () -> Unit = {},
+    onNavigatePrayer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colors = mosqueColors
     var selectedRole by remember { mutableStateOf(LocalAdminAuthHelper.LOGIN_ROLES.first()) }
     var roleMenuExpanded by remember { mutableStateOf(false) }
     var userId by remember { mutableStateOf("") }
@@ -62,21 +70,29 @@ fun AdminAuthGateScreen(
     var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    MosqueWatermarkBackground(modifier = modifier.fillMaxSize(), alpha = 0.07f) {
-        Box(
+    MosqueWatermarkBackground(modifier = modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            IslamicStatusHeader(
+                prayerTimes = state.prayerTimes,
+                nowMillis = state.nowMillis,
+                sectionTitle = "অ্যাডমিন প্যানেল",
+                onToggleTheme = onToggleTheme,
+                onPrayerClick = onNavigatePrayer
+            )
+            Spacer(Modifier.height(28.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
                 shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                color = colors.cardGlassStrong,
+                tonalElevation = 0.dp,
+                border = BorderStroke(1.dp, colors.cardGlassBorder)
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -87,6 +103,7 @@ fun AdminAuthGateScreen(
                     Text(
                         "অ্যাডমিন লগইন",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.titleText,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(20.dp))
@@ -190,8 +207,7 @@ private data class DashboardTile(
     val screen: AdminSubScreen,
     val title: String,
     val subtitle: String,
-    val icon: ImageVector,
-    val tint: Color,
+    @param:DrawableRes val iconResId: Int,
     val badgeCount: Int = 0
 )
 
@@ -201,10 +217,13 @@ fun AdminDashboardScreen(
     onOpenScreen: (AdminSubScreen) -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
+    onToggleTheme: () -> Unit = {},
+    onNavigatePrayer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = mosqueColors
     val credentialManager = remember { CredentialManager.create(context) }
     val role = state.adminSession.role ?: AdminRole.CASHIER
     val s = state.summary
@@ -212,34 +231,44 @@ fun AdminDashboardScreen(
     val tiles = remember(role, s, state.musallis.size, state.pendingSyncCount) {
         buildList {
             if (role.canManagePeople || role == AdminRole.PRESIDENT) {
-                add(DashboardTile(AdminSubScreen.PEOPLE, "কমিটি ও তথ্য আপডেট", "পদ, নাম, ছবি ও মোবাইল নং", Icons.Rounded.Groups, EmeraldMid))
-                add(DashboardTile(AdminSubScreen.MUSALLIS, "মুসল্লি তালিকা ও প্রোফাইল", "ডাটা এন্ট্রি, Excel ও PDF", Icons.Rounded.ContactPage, EmeraldRich))
+                add(DashboardTile(AdminSubScreen.PEOPLE, "কমিটি ও তথ্য আপডেট", "পদ, নাম, ছবি ও মোবাইল নং", R.drawable.ic_admin_people))
+                add(DashboardTile(AdminSubScreen.MUSALLIS, "মুসল্লি তালিকা ও প্রোফাইল", "গ্রামের মুসল্লি, Excel ও PDF", R.drawable.ic_admin_musallis))
             }
             if (role.canManageFinance || role == AdminRole.PRESIDENT || role == AdminRole.SECRETARY) {
-                add(DashboardTile(AdminSubScreen.DONATIONS, "অনুদান ও ডিজিটাল রসিদ", "হুবহু আদায় রশিদ ও PDF", Icons.Rounded.ReceiptLong, EmeraldDeep, s.pendingCancelsCount))
+                add(DashboardTile(AdminSubScreen.DONATIONS, "অনুদান ও ডিজিটাল রসিদ", "হুবহু আদায় রশিদ ও PDF", R.drawable.ic_admin_donations, s.pendingCancelsCount))
             }
-            add(DashboardTile(AdminSubScreen.FINANCE, "আয়-ব্যয় হিসাব", "অনুমোদন ও ভাউচার", Icons.Rounded.AccountBalanceWallet, StatusSuccess, s.pendingExpensesCount))
-            add(DashboardTile(AdminSubScreen.REPORTS, "রিপোর্ট ও চার্ট", "PDF ও Excel CSV", Icons.Rounded.BarChart, GoldDeep))
+            add(DashboardTile(AdminSubScreen.FINANCE, "আয়-ব্যয় হিসাব", "অনুমোদন ও ভাউচার", R.drawable.ic_admin_finance, s.pendingExpensesCount))
+            add(DashboardTile(AdminSubScreen.REPORTS, "রিপোর্ট ও চার্ট", "PDF ও Excel CSV", R.drawable.ic_admin_reports))
             if (role.canPublishNotice || role == AdminRole.CASHIER) {
-                add(DashboardTile(AdminSubScreen.NOTICES_EVENTS, "নোটিশ ও জানাজা", "মাহফিল ও ঘোষণা", Icons.Rounded.Campaign, GoldPrimary))
+                add(DashboardTile(AdminSubScreen.NOTICES_EVENTS, "নোটিশ ও জানাজা", "মাহফিল ও ঘোষণা", R.drawable.ic_admin_notices))
             }
-            add(DashboardTile(AdminSubScreen.CONSTRUCTION, "নির্মাণ ও উন্নয়ন", "বাজেট ও অগ্রগতি", Icons.Rounded.Construction, EmeraldDeep))
+            add(DashboardTile(AdminSubScreen.CONSTRUCTION, "নির্মাণ ও উন্নয়ন", "বাজেট ও অগ্রগতি", R.drawable.ic_admin_construction))
             if (role.canManageSignatures) {
-                add(DashboardTile(AdminSubScreen.SIGNATURES, "স্বাক্ষর ব্যবস্থাপনা", "ডকুমেন্ট অনুযায়ী স্বাক্ষর", Icons.Rounded.Draw, GoldDeep))
+                add(DashboardTile(AdminSubScreen.SIGNATURES, "স্বাক্ষর ব্যবস্থাপনা", "ডকুমেন্ট অনুযায়ী স্বাক্ষর", R.drawable.ic_admin_signatures))
             }
             if (role.canManageAdmins || role.canViewAuditLogs) {
-                add(DashboardTile(AdminSubScreen.ADMINS, "অ্যাডমিন ও অডিট লগ", "নিরাপত্তা ও কার্যক্রমের লগ", Icons.Rounded.AdminPanelSettings, EmeraldInk))
+                add(DashboardTile(AdminSubScreen.ADMINS, "অ্যাডমিন ও অডিট লগ", "নিরাপত্তা ও কার্যক্রমের লগ", R.drawable.ic_admin_admins))
             }
-            add(DashboardTile(AdminSubScreen.SETTINGS_BACKUP, "সেটিংস ও ব্যাকআপ", "মসজিদ তথ্য, পাসওয়ার্ড ও JSON", Icons.Rounded.SettingsBackupRestore, StatusWarning, state.pendingSyncCount))
+            add(DashboardTile(AdminSubScreen.RAMADAN, "রোজা ও ইফতার", "সেহরি, ইফতার ও ৩০ দিনের তালিকা", R.drawable.ic_nav_roja))
+            add(DashboardTile(AdminSubScreen.SETTINGS_BACKUP, "সেটিংস ও ব্যাকআপ", "মসজিদ তথ্য, পাসওয়ার্ড ও JSON", R.drawable.ic_admin_settings, state.pendingSyncCount))
         }
     }
 
-    MosqueWatermarkBackground(modifier = modifier.fillMaxSize(), alpha = 0.055f) {
+    MosqueWatermarkBackground(modifier = modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            IslamicStatusHeader(
+                prayerTimes = state.prayerTimes,
+                nowMillis = state.nowMillis,
+                sectionTitle = "অ্যাডমিন ড্যাশবোর্ড",
+                onToggleTheme = onToggleTheme,
+                onPrayerClick = onNavigatePrayer
+            )
+        }
         // Header Identity Banner
         item {
             Surface(
@@ -323,12 +352,12 @@ fun AdminDashboardScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricStatCard("মোট আয়", BanglaUtils.formatTakaPlain(s.totalIncome), Icons.Rounded.TrendingUp, StatusSuccess, subtitle = "আজ: ${BanglaUtils.formatTakaPlain(s.todayIncome)}", modifier = Modifier.weight(1f))
-                    MetricStatCard("মোট ব্যয়", BanglaUtils.formatTakaPlain(s.totalExpense), Icons.Rounded.TrendingDown, StatusError, subtitle = "আজ: ${BanglaUtils.formatTakaPlain(s.todayExpense)}", modifier = Modifier.weight(1f))
+                    MetricStatCard("মোট আয়", BanglaUtils.formatTakaPlain(s.totalIncome), Icons.Rounded.TrendingUp, colors.successText, subtitle = "আজ: ${BanglaUtils.formatTakaPlain(s.todayIncome)}", modifier = Modifier.weight(1f))
+                    MetricStatCard("মোট ব্যয়", BanglaUtils.formatTakaPlain(s.totalExpense), Icons.Rounded.TrendingDown, colors.errorText, subtitle = "আজ: ${BanglaUtils.formatTakaPlain(s.todayExpense)}", modifier = Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricStatCard("বর্তমান ব্যালেন্স", BanglaUtils.formatTakaPlain(s.balance), Icons.Rounded.AccountBalance, EmeraldDeep, containerColor = EmeraldMist, modifier = Modifier.weight(1f))
-                    MetricStatCard("নির্মাণ অবশিষ্ট", BanglaUtils.formatTakaPlain(s.constructionRemaining), Icons.Rounded.Foundation, GoldDeep, containerColor = GoldSoft, modifier = Modifier.weight(1f))
+                    MetricStatCard("বর্তমান ব্যালেন্স", BanglaUtils.formatTakaPlain(s.balance), Icons.Rounded.AccountBalance, colors.accentEmerald, containerColor = colors.emeraldMistBg, modifier = Modifier.weight(1f))
+                    MetricStatCard("নির্মাণ অবশিষ্ট", BanglaUtils.formatTakaPlain(s.constructionRemaining), Icons.Rounded.Foundation, colors.accentGold, containerColor = colors.goldTintBg, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -341,13 +370,13 @@ fun AdminDashboardScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable { onOpenScreen(AdminSubScreen.FINANCE) },
                             shape = RoundedCornerShape(14.dp),
-                            color = StatusWarningBg,
-                            border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.35f))
+                            color = colors.warningBg,
+                            border = BorderStroke(1.dp, colors.warningText.copy(alpha = 0.35f))
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.PendingActions, contentDescription = null, tint = StatusWarning)
+                                Icon(Icons.Rounded.PendingActions, contentDescription = null, tint = colors.warningText)
                                 Spacer(Modifier.width(10.dp))
-                                Text("${BanglaUtils.toBanglaDigits(s.pendingExpensesCount)} টি ব্যয় সভাপতির অনুমোদনের অপেক্ষায়", style = MaterialTheme.typography.labelLarge, color = StatusWarning, modifier = Modifier.weight(1f))
+                                Text("${BanglaUtils.toBanglaDigits(s.pendingExpensesCount)} টি ব্যয় সভাপতির অনুমোদনের অপেক্ষায়", style = MaterialTheme.typography.labelLarge, color = colors.warningText, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -355,13 +384,13 @@ fun AdminDashboardScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth().clickable { onOpenScreen(AdminSubScreen.DONATIONS) },
                             shape = RoundedCornerShape(14.dp),
-                            color = StatusErrorBg,
-                            border = BorderStroke(1.dp, StatusError.copy(alpha = 0.35f))
+                            color = colors.errorBg,
+                            border = BorderStroke(1.dp, colors.errorText.copy(alpha = 0.35f))
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Cancel, contentDescription = null, tint = StatusError)
+                                Icon(Icons.Rounded.Cancel, contentDescription = null, tint = colors.errorText)
                                 Spacer(Modifier.width(10.dp))
-                                Text("${BanglaUtils.toBanglaDigits(s.pendingCancelsCount)} টি রসিদ বাতিলের আবেদন অপেক্ষমাণ", style = MaterialTheme.typography.labelLarge, color = StatusError, modifier = Modifier.weight(1f))
+                                Text("${BanglaUtils.toBanglaDigits(s.pendingCancelsCount)} টি রসিদ বাতিলের আবেদন অপেক্ষমাণ", style = MaterialTheme.typography.labelLarge, color = colors.errorText, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -369,9 +398,9 @@ fun AdminDashboardScreen(
             }
         }
 
-        // Module Launcher Grid (rendered via chunked rows inside LazyColumn for smooth single scroll)
+        // Module Launcher Grid
         item {
-            Text("ব্যবস্থাপনা মডিউলসমূহ", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            Text("ব্যবস্থাপনা মডিউলসমূহ", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
         }
         val rows = tiles.chunked(2)
         items(rows.size) { rowIdx ->
@@ -381,17 +410,25 @@ fun AdminDashboardScreen(
                     Surface(
                         modifier = Modifier.weight(1f).clickable { onOpenScreen(tile.screen) }.testTag("admin_tile_${tile.screen.name.lowercase()}"),
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        color = colors.cardGlass,
+                        border = BorderStroke(1.dp, colors.cardGlassBorder)
                     ) {
                         Box(Modifier.padding(14.dp)) {
                             Column {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                                     Box(
-                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(tile.tint.copy(alpha = 0.13f)),
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.emeraldMistBg),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(tile.icon, contentDescription = null, tint = tile.tint, modifier = Modifier.size(22.dp))
+                                        Image(
+                                            painter = painterResource(tile.iconResId),
+                                            contentDescription = tile.title,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.size(46.dp)
+                                        )
                                     }
                                     if (tile.badgeCount > 0) {
                                         Box(
@@ -403,8 +440,8 @@ fun AdminDashboardScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(10.dp))
-                                Text(tile.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(tile.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tile.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(tile.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -19,6 +20,18 @@ val PlusJakartaSansFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal),
     Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
+)
+
+// Handwriting-style fonts for digital donation receipts & signatures
+val HandwritingFontFamily = FontFamily(
+    Font(R.font.atma, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.atma, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.atma, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.atma, FontWeight.Bold, FontStyle.Normal)
+)
+
+val ScriptFontFamily = FontFamily(
+    Font(R.font.galada, FontWeight.Normal, FontStyle.Normal)
 )
 
 val AppTypography = Typography(

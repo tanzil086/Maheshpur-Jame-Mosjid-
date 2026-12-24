@@ -14,6 +14,7 @@ import com.example.data.remote.SyncResult
 import com.example.data.repository.FinancialSummary
 import com.example.data.repository.MosqueRepository
 import com.example.notifications.PrayerAlarmScheduler
+import com.example.util.BanglaUtils
 import com.example.util.CsvExcelHelper
 import com.example.util.MediaStorageHelper
 import com.example.util.PdfReceiptGenerator
@@ -31,6 +32,7 @@ import java.io.File
 enum class MainTab(val labelBn: String) {
     HOME("হোম"),
     PRAYER("নামাজ"),
+    RAMADAN("রোজা"),
     COMMUNITY("কমিটি"),
     GUIDE("তথ্য"),
     ADMIN("অ্যাডমিন")
@@ -47,6 +49,7 @@ enum class AdminSubScreen(val titleBn: String) {
     CONSTRUCTION("নির্মাণ ও উন্নয়ন"),
     SIGNATURES("স্বাক্ষর ব্যবস্থাপনা"),
     ADMINS("অ্যাডমিন ও অডিট লগ"),
+    RAMADAN("রোজা: সেহরি ও ইফতার"),
     SETTINGS_BACKUP("সেটিংস, সিঙ্ক ও ব্যাকআপ")
 }
 
@@ -93,7 +96,8 @@ data class MosqueUiState(
     val localAdminConfigured: Boolean = false,
     val localAdminUserId: String = "",
     val toastMessage: String? = null,
-    val lastCreatedDonation: DonationEntity? = null
+    val lastCreatedDonation: DonationEntity? = null,
+    val ramadanSchedule: RamadanScheduleConfig = defaultRamadanSchedule()
 )
 
 class MosqueViewModel @JvmOverloads constructor(
@@ -189,6 +193,11 @@ class MosqueViewModel @JvmOverloads constructor(
         viewModelScope.launch { prefs.darkModeFlow.collect { d -> _uiState.update { it.copy(darkModeOverride = d) } } }
         viewModelScope.launch { prefs.lastSyncMillisFlow.collect { ms -> _uiState.update { it.copy(lastSyncMillis = ms) } } }
         viewModelScope.launch { prefs.lastBackupMillisFlow.collect { ms -> _uiState.update { it.copy(lastBackupMillis = ms) } } }
+        viewModelScope.launch {
+            prefs.ramadanScheduleJsonFlow.collect { raw ->
+                _uiState.update { it.copy(ramadanSchedule = RamadanScheduleConfig.fromJsonOrDefault(raw)) }
+            }
+        }
         viewModelScope.launch {
             prefs.localAdminUserIdFlow.collect { id ->
                 _uiState.update {
@@ -287,6 +296,77 @@ class MosqueViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val next = !(_uiState.value.darkModeOverride ?: false)
             prefs.setDarkMode(next)
+        }
+    }
+
+    fun saveRamadanConfig(
+        titleBn: String,
+        subtitleBn: String,
+        noticeBn: String,
+        activeDay: Int
+    ) {
+        val current = _uiState.value.ramadanSchedule
+        val updated = current.copy(
+            titleBn = titleBn.trim().ifBlank { "পবিত্র মাহে রমজান" },
+            subtitleBn = subtitleBn.trim(),
+            noticeBn = noticeBn.trim(),
+            activeDay = activeDay.coerceIn(1, 30),
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            prefs.saveRamadanScheduleJson(updated.toJson())
+            _uiState.update { it.copy(ramadanSchedule = updated, toastMessage = "রোজার তথ্য সংরক্ষিত হয়েছে।") }
+        }
+    }
+
+    fun setActiveRamadanDay(dayNumber: Int) {
+        val current = _uiState.value.ramadanSchedule
+        val updated = current.copy(
+            activeDay = dayNumber.coerceIn(1, 30),
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            prefs.saveRamadanScheduleJson(updated.toJson())
+            _uiState.update { it.copy(ramadanSchedule = updated, toastMessage = "দিন ${BanglaUtils.toBanglaDigits(dayNumber)} সক্রিয় করা হয়েছে।") }
+        }
+    }
+
+    fun updateRamadanDay(updatedDay: RamadanDaySchedule) {
+        val current = _uiState.value.ramadanSchedule
+        val normalized = updatedDay.copy(
+            sehriEnd24h = normalizeHhMm(updatedDay.sehriEnd24h, "05:00"),
+            fajrAzan24h = normalizeHhMm(updatedDay.fajrAzan24h, "05:06"),
+            iftar24h = normalizeHhMm(updatedDay.iftar24h, "18:05")
+        )
+        val newDays = current.days.map { if (it.dayNumber == normalized.dayNumber) normalized else it }
+            .sortedBy { it.dayNumber }
+        val updated = current.copy(days = newDays, updatedAtMillis = System.currentTimeMillis())
+        viewModelScope.launch {
+            prefs.saveRamadanScheduleJson(updated.toJson())
+            _uiState.update { it.copy(ramadanSchedule = updated, toastMessage = "রোজা দিন ${BanglaUtils.toBanglaDigits(normalized.dayNumber)} আপডেট হয়েছে।") }
+        }
+    }
+
+    fun shiftRamadanTimes(sehriDeltaMin: Int, iftarDeltaMin: Int) {
+        val current = _uiState.value.ramadanSchedule
+        val newDays = current.days.map { d ->
+            val newSehri = if (sehriDeltaMin != 0) shiftHhMm(d.sehriEnd24h, sehriDeltaMin) else d.sehriEnd24h
+            val newFajr = if (sehriDeltaMin != 0) shiftHhMm(d.fajrAzan24h, sehriDeltaMin) else d.fajrAzan24h
+            val newIftar = if (iftarDeltaMin != 0) shiftHhMm(d.iftar24h, iftarDeltaMin) else d.iftar24h
+            d.copy(sehriEnd24h = newSehri, fajrAzan24h = newFajr, iftar24h = newIftar)
+        }
+        val updated = current.copy(days = newDays, updatedAtMillis = System.currentTimeMillis())
+        viewModelScope.launch {
+            prefs.saveRamadanScheduleJson(updated.toJson())
+            _uiState.update { it.copy(ramadanSchedule = updated, toastMessage = "সকল দিনের সময়সূচি সমন্বয় করা হয়েছে।") }
+        }
+    }
+
+    fun resetRamadanSchedule() {
+        val fresh = defaultRamadanSchedule().copy(updatedAtMillis = System.currentTimeMillis())
+        viewModelScope.launch {
+            prefs.saveRamadanScheduleJson(fresh.toJson())
+            _uiState.update { it.copy(ramadanSchedule = fresh, toastMessage = "ডিফল্ট রোজার সময়সূচি ফিরিয়ে আনা হয়েছে।") }
         }
     }
 

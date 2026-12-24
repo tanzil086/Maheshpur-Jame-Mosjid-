@@ -35,6 +35,24 @@ object PdfReceiptGenerator {
         return if (bold) Typeface.create(base, Typeface.BOLD) else base
     }
 
+    private fun handwritingTypeface(context: Context, bold: Boolean = false): Typeface {
+        val base = try {
+            ResourcesCompat.getFont(context, R.font.atma) ?: Typeface.DEFAULT
+        } catch (_: Exception) {
+            Typeface.DEFAULT
+        }
+        return if (bold) Typeface.create(base, Typeface.BOLD_ITALIC) else Typeface.create(base, Typeface.ITALIC)
+    }
+
+    private fun scriptTypeface(context: Context): Typeface {
+        val base = try {
+            ResourcesCompat.getFont(context, R.font.galada) ?: Typeface.DEFAULT
+        } catch (_: Exception) {
+            Typeface.DEFAULT
+        }
+        return Typeface.create(base, Typeface.ITALIC)
+    }
+
     private fun loadBitmapSafe(context: Context, localPath: String?, fallbackRes: Int? = null): Bitmap? {
         if (!localPath.isNullOrBlank()) {
             val f = File(localPath)
@@ -108,17 +126,35 @@ object PdfReceiptGenerator {
             RectF(6f, 6f, pageWidth - 6f, pageHeight - 6f)
         }
 
-        // Fill BOTH halves matching the official template positions:
-        // Left half: মসজিদ কপি (offset 0.0) | Right half: দানকারী কপি (offset 0.50)
-        val darkInk = Color.parseColor("#0B2B1E")
-        val mutedInk = Color.parseColor("#314E41")
+        // Fill BOTH halves matching exact pixel-measured template positions (1493x640):
+        // Left half: মসজিদ কপি | Right half: দানকারী কপি
+        val penInk = Color.parseColor("#0E3B76")
+        val sigInk = Color.parseColor("#0B3568")
+        val mutedInk = Color.parseColor("#2E4A6B")
+        val bookNoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            textSkewX = 0f
+            letterSpacing = 0.05f
+            color = Color.parseColor("#A81D1D")
+        }
         val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = bengaliTypeface(context, true)
-            color = darkInk
+            typeface = handwritingTypeface(context, true)
+            textSkewX = -0.18f
+            color = penInk
         }
         val regPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = handwritingTypeface(context, false)
+            textSkewX = -0.18f
+            color = penInk
+        }
+        val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = scriptTypeface(context)
+            textSkewX = -0.20f
+            color = sigInk
+        }
+        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = bengaliTypeface(context, false)
-            color = darkInk
+            color = mutedInk
         }
 
         val rw = rect.width()
@@ -127,17 +163,19 @@ object PdfReceiptGenerator {
         fun py(frac: Float) = rect.top + rh * frac
 
         val bookNo = BanglaUtils.formatReceiptBookNo(donation.receiptNumber)
-        val dateStr = BanglaUtils.formatShortDateBn(donation.epochMillis)
-        val amountStr = "${BanglaUtils.formatTakaPlain(donation.amount)} (${donation.category})"
+        val cal = BanglaUtils.currentCalendarBD(donation.epochMillis)
+        val dayBn = BanglaUtils.toBanglaDigits(cal.get(java.util.Calendar.DAY_OF_MONTH).toString().padStart(2, '0'))
+        val monthBn = BanglaUtils.toBanglaDigits((cal.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0'))
+        val yearSuffixBn = BanglaUtils.toBanglaDigits((cal.get(java.util.Calendar.YEAR) % 100).toString().padStart(2, '0'))
+        val amountStr = "${BanglaUtils.formatTakaPlain(donation.amount).replace("৳", "").trim()} (${donation.category})"
         val wordsStr = BanglaUtils.amountToBanglaWords(donation.amount)
         val extraPhone = if (donation.phone.isNotBlank()) "মোবাইল: ${BanglaUtils.toBanglaDigits(donation.phone)}" else ""
         val extraFather = if (donation.fatherName.isNotBlank()) "পিতা: ${donation.fatherName}" else ""
         val extraLine = listOf(extraFather, extraPhone).filter { it.isNotBlank() }.joinToString(" | ")
 
-        // Left half (মসজিদ কপি) and Right half (দানকারী কপি)
         data class HalfCoords(
-            val bookX: Float, val bookMaxW: Float,
-            val dateX: Float, val dateMaxW: Float,
+            val bookCenter: Float, val bookMaxW: Float,
+            val dayCenter: Float, val monthCenter: Float, val yearX: Float,
             val nameX: Float, val nameMaxW: Float,
             val addrX: Float, val addrMaxW: Float,
             val amtX: Float, val amtMaxW: Float,
@@ -149,86 +187,90 @@ object PdfReceiptGenerator {
         val halves = listOf(
             // Left half: মসজিদ কপি
             HalfCoords(
-                bookX = 0.080f, bookMaxW = 0.068f,
-                dateX = 0.365f, dateMaxW = 0.095f,
-                nameX = 0.082f, nameMaxW = 0.365f,
-                addrX = 0.096f, addrMaxW = 0.352f,
-                amtX = 0.125f, amtMaxW = 0.286f,
-                wordsX = 0.096f, wordsMaxW = 0.352f,
+                bookCenter = 0.112f, bookMaxW = 0.062f,
+                dayCenter = 0.379f, monthCenter = 0.405f, yearX = 0.433f,
+                nameX = 0.086f, nameMaxW = 0.356f,
+                addrX = 0.094f, addrMaxW = 0.348f,
+                amtX = 0.129f, amtMaxW = 0.275f,
+                wordsX = 0.098f, wordsMaxW = 0.344f,
                 metaX = 0.056f, metaMaxW = 0.275f,
-                sigLeft = 0.340f, sigRight = 0.448f
+                sigLeft = 0.338f, sigRight = 0.434f
             ),
             // Right half: দানকারী কপি
             HalfCoords(
-                bookX = 0.583f, bookMaxW = 0.072f,
-                dateX = 0.865f, dateMaxW = 0.095f,
-                nameX = 0.594f, nameMaxW = 0.354f,
-                addrX = 0.608f, addrMaxW = 0.340f,
-                amtX = 0.635f, amtMaxW = 0.278f,
-                wordsX = 0.608f, wordsMaxW = 0.340f,
+                bookCenter = 0.610f, bookMaxW = 0.064f,
+                dayCenter = 0.879f, monthCenter = 0.905f, yearX = 0.934f,
+                nameX = 0.589f, nameMaxW = 0.354f,
+                addrX = 0.602f, addrMaxW = 0.341f,
+                amtX = 0.631f, amtMaxW = 0.280f,
+                wordsX = 0.602f, wordsMaxW = 0.341f,
                 metaX = 0.562f, metaMaxW = 0.275f,
-                sigLeft = 0.842f, sigRight = 0.948f
+                sigLeft = 0.838f, sigRight = 0.934f
             )
         )
 
         halves.forEach { h ->
-            boldPaint.color = darkInk
-            boldPaint.textSize = 7.2f
-            canvas.drawText(ellipsizeText(bookNo, boldPaint, rw * h.bookMaxW), px(h.bookX), py(0.427f), boldPaint)
+            // 1. বহি নং — authentic printed receipt-book stamp font (dotted line y = 0.440)
+            bookNoPaint.textSize = 7.8f
+            bookNoPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText(ellipsizeText(bookNo, bookNoPaint, rw * h.bookMaxW), px(h.bookCenter), py(0.431f), bookNoPaint)
 
-            regPaint.color = darkInk
-            regPaint.textSize = 7.0f
-            canvas.drawText(ellipsizeText(dateStr, regPaint, rw * h.dateMaxW), px(h.dateX), py(0.427f), regPaint)
+            // 2. Date slots aligned inside pre-printed ....../....../২০.....
+            boldPaint.color = penInk
+            boldPaint.textAlign = Paint.Align.CENTER
+            boldPaint.textSize = 7.6f
+            canvas.drawText(dayBn, px(h.dayCenter), py(0.431f), boldPaint)
+            canvas.drawText(monthBn, px(h.monthCenter), py(0.431f), boldPaint)
+            boldPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText(yearSuffixBn, px(h.yearX), py(0.431f), boldPaint)
 
-            boldPaint.textSize = 8.4f
-            canvas.drawText(ellipsizeText(donation.donorName, boldPaint, rw * h.nameMaxW), px(h.nameX), py(0.514f), boldPaint)
+            // 3. নামঃ (dotted line y = 0.533)
+            boldPaint.textSize = 9.4f
+            canvas.drawText(ellipsizeText(donation.donorName, boldPaint, rw * h.nameMaxW), px(h.nameX), py(0.522f), boldPaint)
 
-            regPaint.textSize = 7.8f
-            canvas.drawText(ellipsizeText(donation.address.ifBlank { "—" }, regPaint, rw * h.addrMaxW), px(h.addrX), py(0.574f), regPaint)
+            // 4. ঠিকানাঃ (dotted line y = 0.598)
+            regPaint.textSize = 8.6f
+            canvas.drawText(ellipsizeText(donation.address.ifBlank { "—" }, regPaint, rw * h.addrMaxW), px(h.addrX), py(0.588f), regPaint)
 
-            boldPaint.color = Color.parseColor("#0D4A34")
-            boldPaint.textSize = 8.2f
-            canvas.drawText(ellipsizeText(amountStr, boldPaint, rw * h.amtMaxW), px(h.amtX), py(0.634f), boldPaint)
+            // 5. দানের পরিমানঃ (dotted line y = 0.663)
+            boldPaint.textSize = 9.2f
+            canvas.drawText(ellipsizeText(amountStr, boldPaint, rw * h.amtMaxW), px(h.amtX), py(0.652f), boldPaint)
 
-            regPaint.color = darkInk
-            regPaint.textSize = 7.4f
-            canvas.drawText(ellipsizeText(wordsStr, regPaint, rw * h.wordsMaxW), px(h.wordsX), py(0.694f), regPaint)
+            // 6. কথায়ঃ (dotted line y = 0.728)
+            regPaint.textSize = 8.2f
+            canvas.drawText(ellipsizeText(wordsStr, regPaint, rw * h.wordsMaxW), px(h.wordsX), py(0.718f), regPaint)
 
             if (extraLine.isNotBlank()) {
-                regPaint.color = mutedInk
-                regPaint.textSize = 6.0f
-                canvas.drawText(ellipsizeText(extraLine, regPaint, rw * h.metaMaxW), px(h.metaX), py(0.768f), regPaint)
+                metaPaint.textSize = 6.0f
+                canvas.drawText(ellipsizeText(extraLine, metaPaint, rw * h.metaMaxW), px(h.metaX), py(0.778f), metaPaint)
             }
             if (donation.note.isNotBlank()) {
-                regPaint.color = mutedInk
-                regPaint.textSize = 5.8f
-                canvas.drawText(ellipsizeText("মন্তব্য: ${donation.note}", regPaint, rw * h.metaMaxW), px(h.metaX), py(0.804f), regPaint)
+                metaPaint.textSize = 5.8f
+                canvas.drawText(ellipsizeText("মন্তব্য: ${donation.note}", metaPaint, rw * h.metaMaxW), px(h.metaX), py(0.812f), metaPaint)
             }
 
-            // Receiver signature image or name above dotted signature line
+            // 7. Receiver signature image or calligraphic name above dotted signature line (y = 0.815)
             if (receiverBmp != null) {
                 canvas.drawBitmap(
                     receiverBmp,
                     null,
-                    RectF(px(h.sigLeft), py(0.735f), px(h.sigRight), py(0.812f)),
+                    RectF(px(h.sigLeft), py(0.742f), px(h.sigRight), py(0.810f)),
                     Paint(Paint.FILTER_BITMAP_FLAG)
                 )
             } else if (donation.receiverName.isNotBlank()) {
-                regPaint.color = Color.parseColor("#0D4A34")
-                regPaint.textSize = 6.0f
-                regPaint.textAlign = Paint.Align.CENTER
+                sigPaint.textSize = 7.4f
+                sigPaint.textAlign = Paint.Align.CENTER
                 canvas.drawText(
-                    ellipsizeText(donation.receiverName, regPaint, rw * (h.sigRight - h.sigLeft)),
+                    ellipsizeText(donation.receiverName, sigPaint, rw * (h.sigRight - h.sigLeft)),
                     px((h.sigLeft + h.sigRight) / 2f),
-                    py(0.805f),
-                    regPaint
+                    py(0.806f),
+                    sigPaint
                 )
-                regPaint.textAlign = Paint.Align.LEFT
             }
 
             // Red watermark on each half if cancelled
             if (donation.receiptStatus == ReceiptStatus.CANCELLED.name) {
-                val cx = px(if (h.bookX < 0.5f) 0.25f else 0.75f)
+                val cx = px(if (h.bookCenter < 0.5f) 0.25f else 0.75f)
                 val cy = py(0.56f)
                 canvas.save()
                 canvas.rotate(-22f, cx, cy)

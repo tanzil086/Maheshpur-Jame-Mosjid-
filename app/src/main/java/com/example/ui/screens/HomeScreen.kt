@@ -49,9 +49,11 @@ fun HomeScreen(
     state: MosqueUiState,
     onNavigateTab: (MainTab) -> Unit,
     onSyncClick: () -> Unit,
+    onToggleTheme: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val colors = mosqueColors
     val cal = remember(state.nowMillis) { BanglaUtils.currentCalendarBD(state.nowMillis) }
     val liveTime = remember(cal.get(Calendar.SECOND), cal.get(Calendar.MINUTE), cal.get(Calendar.HOUR_OF_DAY)) {
         BanglaUtils.formatTime12hBn(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal.get(Calendar.SECOND))
@@ -83,13 +85,12 @@ fun HomeScreen(
     }
 
     MosqueWatermarkBackground(
-        modifier = modifier.fillMaxSize(),
-        alpha = 0.055f
+        modifier = modifier.fillMaxSize()
     ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // AUTO-SLIDING MOSQUE PHOTO HERO CAROUSEL
         item {
@@ -136,60 +137,75 @@ fun HomeScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = GoldPrimary.copy(alpha = 0.95f)
+                        color = GoldPrimary.copy(alpha = 0.92f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(5.dp))
+                            Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(4.dp))
                             Text(
                                 state.profile.rebuiltYear,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
                                 color = Color.White
                             )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.38f),
+                            color = Color.Black.copy(alpha = 0.42f),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
                         ) {
                             Text(
-                                "${BanglaUtils.toBanglaDigits(pagerState.currentPage + 1)} / ${BanglaUtils.toBanglaDigits(galleryPhotos.size)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                "${BanglaUtils.toBanglaDigits(pagerState.currentPage + 1)}/${BanglaUtils.toBanglaDigits(galleryPhotos.size)}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
                                 color = Color.White,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                             )
                         }
                         Surface(
                             modifier = Modifier.testTag("home_sync_button").clickable { onSyncClick() },
                             shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.38f),
+                            color = Color.Black.copy(alpha = 0.42f),
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (state.isSyncing) {
-                                    CircularProgressIndicator(Modifier.size(13.dp), color = GoldBright, strokeWidth = 2.dp)
+                                    CircularProgressIndicator(Modifier.size(12.dp), color = GoldBright, strokeWidth = 2.dp)
                                 } else {
                                     Icon(
                                         if (state.isOnline) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
                                         contentDescription = "সিঙ্ক অবস্থা",
                                         tint = if (state.pendingSyncCount == 0 && state.isOnline) Color(0xFF9DF0C4) else GoldBright,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                 }
-                                Spacer(Modifier.width(5.dp))
+                                Spacer(Modifier.width(4.dp))
                                 Text(
                                     if (state.isOnline) "অনলাইন" else "অফলাইন",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                     color = Color.White
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier.testTag("home_theme_toggle").clickable { onToggleTheme() },
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f))
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (colors.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                    contentDescription = if (colors.isDark) "লাইট মোড" else "ডার্ক মোড",
+                                    tint = GoldBright,
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
@@ -207,30 +223,30 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Bottom
                     ) {
-                        MosqueLogoBadge(logoLocalPath = state.profile.logoLocalPath, size = 62.dp)
+                        MosqueLogoBadge(logoLocalPath = state.profile.logoLocalPath, size = 58.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = state.profile.name,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 25.sp),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, lineHeight = 23.sp),
                                 color = Color.White,
                                 maxLines = 2
                             )
                             Spacer(Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = GoldBright, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = GoldBright, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     state.profile.address,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.88f),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                    color = Color.White.copy(alpha = 0.9f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Text(
                                 galleryPhotos[pagerState.currentPage].captionBn,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                                 color = GoldBright.copy(alpha = 0.95f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -238,7 +254,6 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    // Slider dot indicators
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -260,40 +275,15 @@ fun HomeScreen(
             }
         }
 
-        // LIVE CLOCK + TRIPLE DATES (Bangla, English, Hijri)
+        // COMPACT ISLAMIC DATE + TIME BAR
         item {
-            Surface(
-                modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(hijriDate, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = GoldDeep)
-                        Text(banglaDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                        Text(englishDate, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("বাংলাদেশ সময়", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(liveTime, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
+            IslamicStatusHeader(
+                prayerTimes = state.prayerTimes,
+                nowMillis = state.nowMillis,
+                sectionTitle = "হোম",
+                onPrayerClick = { onNavigateTab(MainTab.PRAYER) },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
         }
 
         // NEXT PRAYER COUNTDOWN CARD
@@ -365,6 +355,55 @@ fun HomeScreen(
             }
         }
 
+        // RAMADAN SEHRI & IFTAR QUICK BANNER
+        item {
+            val todayRamadan = state.ramadanSchedule.currentDaySchedule
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .fillMaxWidth()
+                    .clickable { onNavigateTab(MainTab.RAMADAN) }
+                    .testTag("home_ramadan_card"),
+                shape = RoundedCornerShape(18.dp),
+                color = colors.goldTintBg,
+                border = BorderStroke(1.dp, colors.accentGold.copy(alpha = 0.45f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.cardGlassStrong),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_nav_roja),
+                            contentDescription = "রোজা",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "রোজা: সেহরি ও ইফতার",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.titleText
+                        )
+                        Text(
+                            "সেহরি: ${BanglaUtils.formatTime24hToBn(todayRamadan.sehriEnd24h).replace(" AM", "")} • ইফতার: ${BanglaUtils.formatTime24hToBn(todayRamadan.iftar24h).replace(" PM", "")}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = colors.accentGold
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = "রোজা পেজ", tint = colors.accentGold)
+                }
+            }
+        }
+
         // VERIFIED QURAN & SAHIH HADITH CAROUSEL
         item {
             QuranHadithCarouselSection(modifier = Modifier.padding(horizontal = 16.dp))
@@ -389,14 +428,14 @@ fun HomeScreen(
                         title = "মাসিক মোট আয়",
                         value = BanglaUtils.formatTakaPlain(pubIncome),
                         icon = Icons.Rounded.TrendingUp,
-                        accentColor = StatusSuccess,
+                        accentColor = colors.successText,
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatCard(
                         title = "মাসিক মোট ব্যয়",
                         value = BanglaUtils.formatTakaPlain(pubExpense),
                         icon = Icons.Rounded.TrendingDown,
-                        accentColor = StatusError,
+                        accentColor = colors.errorText,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -405,16 +444,16 @@ fun HomeScreen(
                         title = "বর্তমান তহবিল",
                         value = BanglaUtils.formatTakaPlain(pubBalance),
                         icon = Icons.Rounded.Savings,
-                        accentColor = EmeraldDeep,
-                        containerColor = EmeraldMist,
+                        accentColor = colors.accentEmerald,
+                        containerColor = colors.emeraldMistBg,
                         modifier = Modifier.weight(1f)
                     )
                     MetricStatCard(
                         title = "নির্মাণ তহবিল",
                         value = BanglaUtils.formatTakaPlain(pubConst),
                         icon = Icons.Rounded.Foundation,
-                        accentColor = GoldDeep,
-                        containerColor = GoldSoft,
+                        accentColor = colors.accentGold,
+                        containerColor = colors.goldTintBg,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -441,18 +480,18 @@ fun HomeScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            color = colors.cardGlass,
+                            border = BorderStroke(1.dp, colors.cardGlassBorder)
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    StatusBadge(n.category, EmeraldSoft, EmeraldDeep)
-                                    Text("${n.dateText} • ${n.timeText}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    StatusBadge(n.category, colors.emeraldTintBg, colors.accentEmerald)
+                                    Text("${n.dateText} • ${n.timeText}", style = MaterialTheme.typography.labelSmall, color = colors.mutedText)
                                 }
                                 Spacer(Modifier.height(6.dp))
-                                Text(n.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                Text(n.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                                 Spacer(Modifier.height(3.dp))
-                                Text(n.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(n.description, style = MaterialTheme.typography.bodySmall, color = colors.mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -473,18 +512,18 @@ fun HomeScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        color = GoldSoft.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.35f))
+                        color = colors.goldTintBg,
+                        border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.4f))
                     ) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Mosque, contentDescription = null, tint = GoldDeep, modifier = Modifier.size(34.dp))
+                            Icon(Icons.Rounded.Mosque, contentDescription = null, tint = colors.accentGold, modifier = Modifier.size(34.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("মসজিদ পুনর্নির্মাণ ও দান সহায়তা", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = EmeraldInk)
+                                Text("মসজিদ পুনর্নির্মাণ ও দান সহায়তা", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                                 Text(
                                     "সাধারণ অনুদান, নির্মাণ তহবিল, যাকাত বা ফিতরা দিতে মসজিদ কমিটির সঙ্গে যোগাযোগ করুন।",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
+                                    color = colors.bodyText
                                 )
                             }
                         }
@@ -494,26 +533,26 @@ fun HomeScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            color = colors.cardGlass,
+                            border = BorderStroke(1.dp, colors.cardGlassBorder)
                         ) {
                             Column(Modifier.padding(14.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(pr.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
-                                    StatusBadge("${BanglaUtils.toBanglaDigits(pr.progressPercent)}%", EmeraldSoft, EmeraldDeep)
+                                    Text(pr.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText, modifier = Modifier.weight(1f))
+                                    StatusBadge("${BanglaUtils.toBanglaDigits(pr.progressPercent)}%", colors.emeraldTintBg, colors.accentEmerald)
                                 }
                                 Spacer(Modifier.height(6.dp))
                                 LinearProgressIndicator(
                                     progress = { (pr.progressPercent / 100f).coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                                    color = EmeraldDeep,
-                                    trackColor = EmeraldSoft
+                                    color = colors.accentEmerald,
+                                    trackColor = colors.emeraldTintBg
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     "বাজেট: ${BanglaUtils.formatTakaPlain(pr.budget)}  •  সংগৃহীত: ${BanglaUtils.formatTakaPlain(pr.collected)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = colors.mutedText
                                 )
                             }
                         }
@@ -529,12 +568,12 @@ fun HomeScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    color = colors.cardGlass,
+                    border = BorderStroke(1.dp, colors.cardGlassBorder)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(state.profile.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                        Text(state.profile.address, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(state.profile.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
+                        Text(state.profile.address, style = MaterialTheme.typography.bodySmall, color = colors.mutedText)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = {
@@ -576,20 +615,25 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .clickable { onNavigateTab(MainTab.COMMUNITY) },
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                color = colors.emeraldTintBg,
+                border = BorderStroke(1.dp, colors.cardGlassBorder)
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                    Image(
+                        painter = painterResource(R.drawable.ic_nav_committee),
+                        contentDescription = null,
+                        modifier = Modifier.size(34.dp)
+                    )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("কমিটি, উপদেষ্টা, খতিব ও মোয়াজ্জেম", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        Text("কমিটি, উপদেষ্টা, খতিব ও মোয়াজ্জেম", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.titleText)
                         Text(
                             "পরিচালনা পরিষদ ও দায়িত্বপ্রাপ্তবৃন্দের তালিকা দেখুন",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.mutedText
                         )
                     }
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = colors.accentEmerald)
                 }
             }
         }
@@ -723,6 +767,7 @@ private fun QuranHadithCarouselSection(modifier: Modifier = Modifier) {
         }
     }
 
+    val colors = mosqueColors
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         IslamicSectionHeader(
             title = "কোরআন ও হাদিসের বাণী",
@@ -731,8 +776,8 @@ private fun QuranHadithCarouselSection(modifier: Modifier = Modifier) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            color = EmeraldMist,
-            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.45f))
+            color = colors.emeraldMistBg,
+            border = BorderStroke(1.dp, GoldPrimary.copy(alpha = if (colors.isDark) 0.40f else 0.45f))
         ) {
             Column(Modifier.padding(16.dp)) {
                 HorizontalPager(
@@ -746,30 +791,30 @@ private fun QuranHadithCarouselSection(modifier: Modifier = Modifier) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StatusBadge(verse.topicBn, GoldSoft, GoldDeep)
+                        StatusBadge(verse.topicBn, colors.goldTintBg, colors.accentGold)
                         Text(
                             text = verse.arabic,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 lineHeight = 28.sp
                             ),
-                            color = EmeraldInk,
+                            color = colors.titleText,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         HorizontalDivider(
-                            color = GoldPrimary.copy(alpha = 0.35f),
+                            color = GoldPrimary.copy(alpha = 0.4f),
                             modifier = Modifier.width(90.dp)
                         )
                         Text(
                             text = "“${verse.translationBn}”",
                             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                            color = TextPrimary,
+                            color = colors.bodyText,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Text(
                             text = "— ${verse.referenceBn}",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = EmeraldDeep,
+                            color = colors.accentEmerald,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
@@ -788,7 +833,7 @@ private fun QuranHadithCarouselSection(modifier: Modifier = Modifier) {
                                 .height(6.dp)
                                 .width(if (selected) 18.dp else 6.dp)
                                 .clip(CircleShape)
-                                .background(if (selected) EmeraldDeep else EmeraldDeep.copy(alpha = 0.25f))
+                                .background(if (selected) colors.accentEmerald else colors.accentEmerald.copy(alpha = 0.28f))
                         )
                     }
                 }
